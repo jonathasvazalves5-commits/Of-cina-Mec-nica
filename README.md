@@ -74,7 +74,7 @@ npm test
 npm run typecheck
 ```
 
-O workflow do GitHub Actions executa os testes e verificações de tipos em cada push e pull request.
+O workflow do GitHub Actions executa testes e verificações de tipos em cada push e pull request, e também pode ser iniciado manualmente.
 
 ## Endpoints principais
 
