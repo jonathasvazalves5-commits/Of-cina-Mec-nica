@@ -3,8 +3,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import WorkOrder
+from app.models import User, WorkOrder
 from app.schemas import WorkOrderCreate, WorkOrderRead, WorkOrderStatusUpdate
+from app.security import get_current_user
 from app.services.work_orders import can_transition_status
 
 router = APIRouter(prefix="/api/v1/work-orders", tags=["work-orders"])
@@ -15,8 +16,15 @@ def list_work_orders(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> list[WorkOrder]:
-    statement = select(WorkOrder).order_by(WorkOrder.opened_at.desc()).limit(limit).offset(offset)
+    statement = (
+        select(WorkOrder)
+        .where(WorkOrder.user_id == current_user.id)
+        .order_by(WorkOrder.opened_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     return list(session.scalars(statement))
 
 
@@ -24,8 +32,9 @@ def list_work_orders(
 def create_work_order(
     payload: WorkOrderCreate,
     session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> WorkOrder:
-    work_order = WorkOrder(**payload.model_dump())
+    work_order = WorkOrder(**payload.model_dump(), user_id=current_user.id)
     session.add(work_order)
     session.commit()
     session.refresh(work_order)
@@ -37,8 +46,14 @@ def update_work_order_status(
     work_order_id: int,
     payload: WorkOrderStatusUpdate,
     session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ) -> WorkOrder:
-    work_order = session.get(WorkOrder, work_order_id)
+    work_order = session.scalar(
+        select(WorkOrder).where(
+            WorkOrder.id == work_order_id,
+            WorkOrder.user_id == current_user.id,
+        )
+    )
     if work_order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ordem não encontrada.")
 

@@ -10,6 +10,8 @@ Projeto desenvolvido para micro-empresas de mecânica para melhorar o dia a dia 
 - Fluxo de status `open`, `in_progress`, `completed` e `cancelled`.
 - Registro de despesas por categoria.
 - Painel mensal com receita concluída, despesas, custo de peças, lucro líquido e valores a receber.
+- Cadastro e login com senha protegida por Argon2 e tokens JWT de curta duração.
+- Isolamento por conta: cada usuário só pode consultar ou alterar suas próprias ordens, despesas e indicadores.
 - Valores financeiros armazenados em centavos para evitar erros de ponto flutuante.
 - API documentada automaticamente pelo OpenAPI do FastAPI.
 
@@ -18,7 +20,7 @@ Projeto desenvolvido para micro-empresas de mecânica para melhorar o dia a dia 
 ```text
 React + TypeScript (5173)
           |
-          | /api/v1
+          | /api/v1 + Bearer JWT
           v
 FastAPI (8000) ---- SQLAlchemy ---- PostgreSQL (5432)
           |
@@ -26,6 +28,12 @@ FastAPI (8000) ---- SQLAlchemy ---- PostgreSQL (5432)
 ```
 
 O front-end fala com a API pelo proxy do Vite. O banco é inicializado por uma migração explícita; a aplicação não cria tabelas implicitamente ao iniciar.
+
+## Deploy no Render
+
+O arquivo `render.yaml` configura o serviço web e um PostgreSQL privado na região da Virgínia; o serviço Docker compila a interface e a API serve os arquivos estáticos na mesma origem. O Render gera `JWT_SECRET` e injeta a conexão interna do banco automaticamente. O plano configurado começa em aproximadamente US$ 13,30/mês, sujeito aos preços e ao uso atuais do Render.
+
+Para publicar, conecte o repositório `Of-cina-Mec-nica` ao Render usando **New > Blueprint** e confirme os recursos pagos definidos no blueprint. O endpoint `/api/v1/health` é usado para verificar a disponibilidade.
 
 ## Executar localmente
 
@@ -59,6 +67,7 @@ Requisitos: Docker Compose, Python 3.12+ e Node.js 22.12+.
    ```
 
 Abra `http://localhost:5173`. A documentação interativa da API fica em `http://localhost:8000/docs`.
+Crie uma conta no primeiro acesso; senhas precisam ter pelo menos 12 caracteres. Configure `JWT_SECRET` no `.env` com um valor aleatório de pelo menos 32 caracteres. Nunca reutilize a chave de exemplo em produção.
 
 ## Testes e qualidade
 
@@ -81,22 +90,25 @@ O workflow do GitHub Actions executa testes e verificações de tipos em cada pu
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/api/v1/health` | Verificação de disponibilidade |
-| `GET` | `/api/v1/dashboard` | Indicadores do mês atual |
-| `GET` | `/api/v1/work-orders?limit=20&offset=0` | Lista ordens de serviço |
-| `POST` | `/api/v1/work-orders` | Cria uma ordem de serviço |
-| `PATCH` | `/api/v1/work-orders/{id}/status` | Atualiza o status |
-| `GET` | `/api/v1/expenses?limit=20&offset=0` | Lista despesas |
-| `POST` | `/api/v1/expenses` | Registra uma despesa |
+| `POST` | `/api/v1/auth/register` | Cria uma conta e inicia a sessão |
+| `POST` | `/api/v1/auth/login` | Inicia uma sessão |
+| `GET` | `/api/v1/auth/me` | Retorna a conta autenticada |
+| `GET` | `/api/v1/dashboard` | Indicadores do mês atual (requer autenticação) |
+| `GET` | `/api/v1/work-orders?limit=20&offset=0` | Lista ordens da conta autenticada |
+| `POST` | `/api/v1/work-orders` | Cria uma ordem para a conta autenticada |
+| `PATCH` | `/api/v1/work-orders/{id}/status` | Atualiza o status de uma ordem própria |
+| `GET` | `/api/v1/expenses?limit=20&offset=0` | Lista despesas da conta autenticada |
+| `POST` | `/api/v1/expenses` | Registra uma despesa para a conta autenticada |
 
 ## Decisões e limites conhecidos
 
 - Valores monetários são inteiros em centavos e datas são persistidas com fuso horário.
-- A aplicação é um protótipo single-tenant: autenticação, autorização por usuário e isolamento entre oficinas são etapas necessárias antes de uso com dados reais.
+- O token de acesso expira após 30 minutos; a interface o mantém apenas em memória e solicita novo login após recarregar a página.
+- O cadastro é público e não exige confirmação por e-mail; use senhas únicas e não cadastre dados pessoais reais na demonstração pública.
 - Não use credenciais reais no `.env`; o arquivo não deve ser versionado.
 
 ## Próximos passos
 
-- Autenticação e autorização com papéis.
 - Clientes e veículos como entidades próprias.
 - Exportação CSV e trilha de auditoria.
 - Testes de integração com PostgreSQL em container.

@@ -5,6 +5,9 @@ import {
   getDashboard,
   getExpenses,
   getWorkOrders,
+  login,
+  register,
+  setAccessToken,
   updateWorkOrderStatus,
 } from "./api";
 import { formatBRL, parseMoneyToCents } from "./lib/format";
@@ -38,6 +41,10 @@ function errorText(error: unknown): string {
 }
 
 export default function App() {
+  const [accessTokenState, setAccessTokenState] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"register" | "login">("register");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -65,8 +72,59 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handleAuthExpired = () => {
+      setAccessToken(null);
+      setAccessTokenState(null);
+      setAuthMode("login");
+      setAuthError("Sua sessão expirou. Entre novamente para continuar.");
+      setDashboard(null);
+      setWorkOrders([]);
+      setExpenses([]);
+      setError("");
+    };
+    window.addEventListener("auth-expired", handleAuthExpired);
+    return () => window.removeEventListener("auth-expired", handleAuthExpired);
+  }, []);
+
+  useEffect(() => {
+    if (!accessTokenState) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     void refresh();
-  }, [refresh]);
+  }, [accessTokenState, refresh]);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+    try {
+      const response = authMode === "register"
+        ? await register(email, password)
+        : await login(email, password);
+      setAccessToken(response.access_token);
+      setAccessTokenState(response.access_token);
+    } catch (requestError) {
+      setAuthError(errorText(requestError));
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  function logout() {
+    setAccessToken(null);
+    setAccessTokenState(null);
+    setDashboard(null);
+    setWorkOrders([]);
+    setExpenses([]);
+    setAuthMode("login");
+    setAuthError("");
+    setError("");
+  }
 
   async function submitWorkOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,6 +167,21 @@ export default function App() {
     }
   }
 
+  if (!accessTokenState) {
+    return (
+      <AuthPage
+        mode={authMode}
+        loading={authLoading}
+        error={authError}
+        onSubmit={submitAuth}
+        onModeChange={(mode) => {
+          setAuthMode(mode);
+          setAuthError("");
+        }}
+      />
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -119,7 +192,13 @@ export default function App() {
         <div className="topbar-right">
           <span className="live-dot" />
           <span>Gestão da oficina</span>
-          <span className="avatar">JT</span>
+          <button
+            type="button"
+            className="button button-secondary logout-button"
+            onClick={logout}
+          >
+            Sair
+          </button>
         </div>
       </header>
 
@@ -316,6 +395,80 @@ export default function App() {
         )}
         <footer className="footer">Oficina Pro <span>·</span> Dados armazenados no seu PostgreSQL</footer>
       </div>
+    </main>
+  );
+}
+
+interface AuthPageProps {
+  mode: "register" | "login";
+  loading: boolean;
+  error: string;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onModeChange: (mode: "register" | "login") => void;
+}
+
+function AuthPage({ mode, loading, error, onSubmit, onModeChange }: AuthPageProps) {
+  const isRegistering = mode === "register";
+
+  return (
+    <main className="app-shell auth-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Oficina Pro início">
+          <span className="brand-mark">OP</span>
+          <span>Oficina<span className="brand-light">Pro</span></span>
+        </a>
+        <span className="auth-topbar-label">Gestão segura para sua oficina</span>
+      </header>
+      <section className="auth-card">
+        <p className="eyebrow">OFICINA PRO · ACESSO SEGURO</p>
+        <h1>{isRegistering ? "Crie sua conta" : "Acesse sua oficina"}</h1>
+        <p className="auth-description">
+          Seus registros ficam privados e separados dos dados de outras contas.
+        </p>
+        {error && <div className="notice notice-error" role="alert">{error}</div>}
+        <form className="service-form" onSubmit={onSubmit}>
+          <label>
+            E-mail
+            <input
+              required
+              type="email"
+              name="email"
+              autoComplete="email"
+              maxLength={254}
+              placeholder="voce@exemplo.com"
+            />
+          </label>
+          <label>
+            Senha
+            <input
+              required
+              type="password"
+              name="password"
+              autoComplete={isRegistering ? "new-password" : "current-password"}
+              minLength={isRegistering ? 12 : 1}
+              maxLength={128}
+              placeholder={isRegistering ? "Mínimo de 12 caracteres" : "Sua senha"}
+            />
+          </label>
+          <button className="button button-primary" type="submit" disabled={loading}>
+            {loading
+              ? "Aguarde…"
+              : isRegistering
+                ? "Criar conta"
+                : "Entrar"}
+          </button>
+        </form>
+        <p className="auth-switch">
+          {isRegistering ? "Já tem uma conta?" : "Ainda não tem uma conta?"}
+          <button
+            type="button"
+            onClick={() => onModeChange(isRegistering ? "login" : "register")}
+          >
+            {isRegistering ? "Entrar" : "Criar conta"}
+          </button>
+        </p>
+        <p className="auth-note">A sessão é encerrada automaticamente após 30 minutos.</p>
+      </section>
     </main>
   );
 }

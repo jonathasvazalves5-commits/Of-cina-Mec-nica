@@ -1,20 +1,59 @@
-import type { Dashboard, Expense, WorkOrder, WorkOrderStatus } from "./types";
+import type {
+  AuthResponse,
+  Dashboard,
+  Expense,
+  WorkOrder,
+  WorkOrderStatus,
+} from "./types";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  requiresAuth = true,
+): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("Content-Type", "application/json");
+  if (requiresAuth && accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+
   const response = await fetch(`/api/v1${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
+    headers,
   });
 
   if (!response.ok) {
     const details = await response.text();
+    if (response.status === 401 && requiresAuth && accessToken) {
+      accessToken = null;
+      window.dispatchEvent(new Event("auth-expired"));
+    }
     throw new Error(`A API respondeu ${response.status}: ${details || response.statusText}`);
   }
 
   return response.json() as Promise<T>;
+}
+
+export function register(email: string, password: string): Promise<AuthResponse> {
+  return request<AuthResponse>(
+    "/auth/register",
+    { method: "POST", body: JSON.stringify({ email, password }) },
+    false,
+  );
+}
+
+export function login(email: string, password: string): Promise<AuthResponse> {
+  return request<AuthResponse>(
+    "/auth/login",
+    { method: "POST", body: JSON.stringify({ email, password }) },
+    false,
+  );
 }
 
 export function getDashboard(): Promise<Dashboard> {

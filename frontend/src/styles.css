@@ -22,6 +22,15 @@ button { cursor: pointer; }
 .live-dot, .metric-indicator { width: 8px; height: 8px; border-radius: 50%; background: #b6f36a; box-shadow: 0 0 12px #b6f3666e; }
 .avatar { display: grid; width: 34px; height: 34px; margin-left: 15px; place-items: center; border: 1px solid #3c4d40; border-radius: 50%; color: #c4d4c7; font-size: 11px; font-weight: 700; }
 .page-content { max-width: 1200px; margin: 0 auto; padding: 46px 28px 30px; }
+.auth-shell { display: flex; flex-direction: column; }
+.auth-topbar-label { color: #a4b0a7; font-size: 13px; }
+.auth-card { width: min(100% - 32px, 430px); margin: auto; padding: 30px; border: 1px solid #29362d; border-radius: 16px; background: linear-gradient(145deg, #19221c, #151c17); }
+.auth-card h1 { font-size: 27px; }
+.auth-description { margin: 10px 0 24px; color: #98a69b; font-size: 13px; line-height: 1.6; }
+.auth-switch { margin: 20px 0 0; color: #98a69b; font-size: 12px; text-align: center; }
+.auth-switch button { margin-left: 5px; padding: 0; border: 0; background: none; color: #b6f36a; font-weight: 700; }
+.auth-note { margin: 22px 0 0; color: #66736a; font-size: 10px; text-align: center; }
+.logout-button { min-height: 34px; margin-left: 12px; padding: 0 12px; font-size: 12px; }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
 .eyebrow { margin: 0 0 9px; color: #90ad92; font-size: 10px; font-weight: 700; letter-spacing: 1.3px; }
 h1, h2 { font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif; }
@@ -95,8 +104,9 @@ h2 { margin: 0; color: #edf2ed; font-size: 18px; letter-spacing: -.45px; }
 }
 @media (max-width: 560px) {
   .topbar { padding: 0 16px; }
-  .topbar-right > span:not(.avatar):not(.live-dot) { display: none; }
+  .topbar-right > span:not(.live-dot) { display: none; }
   .page-content { padding: 30px 16px 22px; }
+  .auth-card { padding: 24px 20px; }
   .page-heading { align-items: flex-start; flex-direction: column; }
   .metrics-grid { gap: 9px; }
   .metric-card { min-height: 126px; padding: 14px; }

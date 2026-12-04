@@ -1,9 +1,31 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 WorkOrderStatus = Literal["open", "in_progress", "completed", "cancelled"]
+
+
+class UserRegister(BaseModel):
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=12, max_length=128)
+
+
+class UserLogin(BaseModel):
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserRead(BaseModel):
+    id: int
+    email: EmailStr
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuthToken(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
 
 
 class WorkOrderCreate(BaseModel):

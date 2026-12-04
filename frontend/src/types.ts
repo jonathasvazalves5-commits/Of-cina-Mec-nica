@@ -27,3 +27,8 @@ export interface Dashboard {
   receivables_cents: number;
   completed_orders: number;
 }
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: "bearer";
+}

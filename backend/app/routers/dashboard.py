@@ -5,8 +5,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import Expense, WorkOrder
+from app.models import Expense, User, WorkOrder
 from app.schemas import DashboardRead
+from app.security import get_current_user
 from app.services.dashboard import calculate_monthly_summary
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
@@ -25,17 +26,22 @@ def month_bounds(today: date) -> tuple[datetime, datetime]:
 
 
 @router.get("", response_model=DashboardRead)
-def read_dashboard(session: Session = Depends(get_session)) -> dict[str, int]:
+def read_dashboard(
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, int]:
     start, end = month_bounds(date.today())
     revenue = session.scalar(
         select(func.coalesce(func.sum(WorkOrder.amount_cents), 0)).where(
             WorkOrder.status == "completed",
+            WorkOrder.user_id == current_user.id,
             WorkOrder.opened_at >= start,
             WorkOrder.opened_at < end,
         )
     )
     expenses = session.scalar(
         select(func.coalesce(func.sum(Expense.amount_cents), 0)).where(
+            Expense.user_id == current_user.id,
             Expense.incurred_on >= start.date(),
             Expense.incurred_on < end.date(),
         )
@@ -43,18 +49,23 @@ def read_dashboard(session: Session = Depends(get_session)) -> dict[str, int]:
     parts_cost = session.scalar(
         select(func.coalesce(func.sum(WorkOrder.cost_cents), 0)).where(
             WorkOrder.status == "completed",
+            WorkOrder.user_id == current_user.id,
             WorkOrder.opened_at >= start,
             WorkOrder.opened_at < end,
         )
     )
     receivables = session.scalar(
         select(func.coalesce(func.sum(WorkOrder.amount_cents), 0)).where(
-            WorkOrder.status.in_(("open", "in_progress"))
+            WorkOrder.user_id == current_user.id,
+            WorkOrder.status.in_(("open", "in_progress")),
         )
     )
     completed_orders = session.scalar(
-        select(func.count()).select_from(WorkOrder).where(
+        select(func.count())
+        .select_from(WorkOrder)
+        .where(
             WorkOrder.status == "completed",
+            WorkOrder.user_id == current_user.id,
             WorkOrder.opened_at >= start,
             WorkOrder.opened_at < end,
         )
