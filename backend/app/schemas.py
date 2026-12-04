@@ -1,0 +1,57 @@
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+WorkOrderStatus = Literal["open", "in_progress", "completed", "cancelled"]
+
+
+class WorkOrderCreate(BaseModel):
+    customer_name: str = Field(min_length=2, max_length=120)
+    vehicle: str = Field(min_length=2, max_length=120)
+    description: str = Field(min_length=5, max_length=2000)
+    amount_cents: int = Field(gt=0)
+    cost_cents: int = Field(ge=0)
+
+
+class WorkOrderStatusUpdate(BaseModel):
+    status: WorkOrderStatus
+
+
+class WorkOrderRead(BaseModel):
+    id: int
+    customer_name: str
+    vehicle: str
+    description: str
+    status: WorkOrderStatus
+    amount_cents: int
+    cost_cents: int
+    opened_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExpenseCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    category: str = Field(min_length=2, max_length=60)
+    amount_cents: int = Field(gt=0)
+    incurred_on: date
+
+
+class ExpenseRead(BaseModel):
+    id: int
+    title: str
+    category: str
+    amount_cents: int
+    incurred_on: date
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DashboardRead(BaseModel):
+    revenue_cents: int
+    expenses_cents: int
+    parts_cost_cents: int
+    profit_cents: int
+    receivables_cents: int
+    completed_orders: int
