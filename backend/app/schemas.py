@@ -28,6 +28,19 @@ class AuthToken(BaseModel):
     token_type: Literal["bearer"] = "bearer"
 
 
+class SolicitacaoRedefinicaoSenha(BaseModel):
+    email: EmailStr = Field(max_length=254)
+
+
+class RedefinicaoSenha(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+    nova_senha: str = Field(min_length=12, max_length=128)
+
+
+class MensagemResposta(BaseModel):
+    mensagem: str
+
+
 class MechanicCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
 

@@ -26,6 +26,22 @@ class User(Base):
     )
 
 
+class TokenRedefinicaoSenha(Base):
+    __tablename__ = "tokens_redefinicao_senha"
+    __table_args__ = (UniqueConstraint("hash_token", name="uq_tokens_redefinicao_senha_hash"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    hash_token: Mapped[str] = mapped_column(String(64))
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    usado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+
 class Mechanic(Base):
     __tablename__ = "mechanics"
     __table_args__ = (UniqueConstraint("user_id", "name", name="uq_mechanics_user_id_name"),)

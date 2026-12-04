@@ -12,6 +12,8 @@ Projeto desenvolvido para micro-empresas de mecânica para melhorar o dia a dia 
 - Registro de despesas por categoria.
 - Painel mensal com receita concluída, despesas, custo de peças, lucro líquido e valores a receber.
 - Cadastro e login com senha protegida por Argon2 e tokens JWT de curta duração.
+- Botão para mostrar ou ocultar a senha durante a digitação.
+- Redefinição segura de senha por link de uso único enviado por e-mail, válido por 30 minutos.
 - Isolamento por conta: cada usuário só pode consultar ou alterar sua própria equipe, ordens, despesas e indicadores.
 - Valores financeiros armazenados em centavos para evitar erros de ponto flutuante.
 - API documentada automaticamente pelo OpenAPI do FastAPI.
@@ -35,6 +37,8 @@ O front-end fala com a API pelo proxy do Vite. O schema é versionado com Alembi
 O arquivo `render.yaml` configura temporariamente o serviço web e o PostgreSQL gratuitos na região da Virgínia; o serviço Docker compila a interface e a API serve os arquivos estáticos na mesma origem. O Render gera `JWT_SECRET` e injeta a conexão interna do banco automaticamente. No plano gratuito, o serviço web suspende após 15 minutos sem tráfego e pode levar cerca de um minuto para voltar; o banco de 1 GB expira após 30 dias, não inclui backups e pode ser atualizado para um plano pago durante o prazo de recuperação de 14 dias.
 
 Para publicar, conecte o repositório `Of-cina-Mec-nica` ao Render usando **New > Blueprint**. O endpoint `/api/v1/health` é usado para verificar a disponibilidade.
+
+Para habilitar a recuperação de senha, crie uma conta no Brevo, verifique um remetente e configure `BREVO_API_KEY`, `EMAIL_REMETENTE` e `URL_APLICACAO` nas variáveis de ambiente do serviço web. No Render, configure esses valores em **Environment**; nunca publique a chave da API no GitHub. Sem essa configuração, o cadastro e o login continuam disponíveis, mas a solicitação de redefinição informa que o envio não está configurado.
 
 ## Executar localmente
 
@@ -94,6 +98,8 @@ O workflow do GitHub Actions executa testes e verificações de tipos em cada pu
 | `POST` | `/api/v1/auth/register` | Cria uma conta e inicia a sessão |
 | `POST` | `/api/v1/auth/login` | Inicia uma sessão |
 | `GET` | `/api/v1/auth/me` | Retorna a conta autenticada |
+| `POST` | `/api/v1/auth/solicitar-redefinicao-senha` | Envia por e-mail um link de redefinição |
+| `POST` | `/api/v1/auth/redefinir-senha` | Redefine a senha com um token válido |
 | `GET` | `/api/v1/dashboard` | Indicadores do mês atual (requer autenticação) |
 | `GET` | `/api/v1/work-orders?limit=20&offset=0` | Lista ordens da conta autenticada |
 | `POST` | `/api/v1/work-orders` | Cria uma ordem para a conta autenticada |

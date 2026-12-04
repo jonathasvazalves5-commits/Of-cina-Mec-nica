@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   Dashboard,
   Expense,
+  MensagemResposta,
   Mechanic,
   WorkOrder,
   WorkOrderStatus,
@@ -11,6 +12,29 @@ let accessToken: string | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+}
+
+function mensagemDetalheErroApi(corpo: string, tipoConteudo: string | null): string | null {
+  if (!corpo || !tipoConteudo?.includes("application/json")) {
+    return null;
+  }
+
+  try {
+    const resposta: unknown = JSON.parse(corpo);
+    if (
+      typeof resposta === "object"
+      && resposta !== null
+      && "detail" in resposta
+      && typeof resposta.detail === "string"
+    ) {
+      return resposta.detail;
+    }
+  } catch (erro) {
+    if (!(erro instanceof SyntaxError)) {
+      throw erro;
+    }
+  }
+  return null;
 }
 
 async function request<T>(
@@ -30,12 +54,13 @@ async function request<T>(
   });
 
   if (!response.ok) {
-    const details = await response.text();
+    const corpo = await response.text();
+    const detalhe = mensagemDetalheErroApi(corpo, response.headers.get("content-type"));
     if (response.status === 401 && requiresAuth && accessToken) {
       accessToken = null;
       window.dispatchEvent(new Event("auth-expired"));
     }
-    throw new Error(`A API respondeu ${response.status}: ${details || response.statusText}`);
+    throw new Error(detalhe ?? `A API respondeu ${response.status}: ${corpo || response.statusText}`);
   }
 
   return response.json() as Promise<T>;
@@ -53,6 +78,22 @@ export function login(email: string, password: string): Promise<AuthResponse> {
   return request<AuthResponse>(
     "/auth/login",
     { method: "POST", body: JSON.stringify({ email, password }) },
+    false,
+  );
+}
+
+export function solicitarRedefinicaoSenha(email: string): Promise<MensagemResposta> {
+  return request<MensagemResposta>(
+    "/auth/solicitar-redefinicao-senha",
+    { method: "POST", body: JSON.stringify({ email }) },
+    false,
+  );
+}
+
+export function redefinirSenha(token: string, novaSenha: string): Promise<MensagemResposta> {
+  return request<MensagemResposta>(
+    "/auth/redefinir-senha",
+    { method: "POST", body: JSON.stringify({ token, nova_senha: novaSenha }) },
     false,
   );
 }

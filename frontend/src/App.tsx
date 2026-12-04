@@ -8,12 +8,16 @@ import {
   getMechanics,
   getWorkOrders,
   login,
+  redefinirSenha,
   register,
+  solicitarRedefinicaoSenha,
   setAccessToken,
   updateWorkOrderStatus,
 } from "./api";
 import { formatBRL, parseMoneyToCents } from "./lib/format";
 import type { Dashboard, Expense, Mechanic, WorkOrder, WorkOrderStatus } from "./types";
+
+type ModoAutenticacao = "cadastro" | "entrar" | "recuperacao" | "redefinicao";
 
 const statusLabels: Record<WorkOrderStatus, string> = {
   open: "Aberta",
@@ -46,9 +50,16 @@ function errorText(error: unknown): string {
 
 export default function App() {
   const [accessTokenState, setAccessTokenState] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<"register" | "login">("register");
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState("");
+  const [modoAutenticacao, setModoAutenticacao] = useState<ModoAutenticacao>(() => (
+    new URLSearchParams(window.location.search).has("token") ? "redefinicao" : "cadastro"
+  ));
+  const [tokenRedefinicao, setTokenRedefinicao] = useState(() => (
+    new URLSearchParams(window.location.search).get("token") ?? ""
+  ));
+  const [emailAutenticacao, setEmailAutenticacao] = useState("");
+  const [carregandoAutenticacao, setCarregandoAutenticacao] = useState(false);
+  const [erroAutenticacao, setErroAutenticacao] = useState("");
+  const [mensagemAutenticacao, setMensagemAutenticacao] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [mechanics, setMechanics] = useState<Mechanic[]>([]);
@@ -59,6 +70,12 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (tokenRedefinicao) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [tokenRedefinicao]);
 
   const refresh = useCallback(async () => {
     setError("");
@@ -84,8 +101,8 @@ export default function App() {
     const handleAuthExpired = () => {
       setAccessToken(null);
       setAccessTokenState(null);
-      setAuthMode("login");
-      setAuthError("Sua sessão expirou. Entre novamente para continuar.");
+      setModoAutenticacao("entrar");
+      setErroAutenticacao("Sua sessão expirou. Entre novamente para continuar.");
       setDashboard(null);
       setWorkOrders([]);
       setMechanics([]);
@@ -105,23 +122,51 @@ export default function App() {
     void refresh();
   }, [accessTokenState, refresh]);
 
-  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+  async function enviarFormularioAutenticacao(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setAuthError("");
-    setAuthLoading(true);
+    setErroAutenticacao("");
+    setMensagemAutenticacao("");
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+    const confirmacaoSenha = String(formData.get("confirmPassword") ?? "");
+
+    if (modoAutenticacao === "redefinicao" && password !== confirmacaoSenha) {
+      setErroAutenticacao("As senhas informadas não coincidem.");
+      return;
+    }
+
+    setCarregandoAutenticacao(true);
     try {
-      const response = authMode === "register"
-        ? await register(email, password)
-        : await login(email, password);
-      setAccessToken(response.access_token);
-      setAccessTokenState(response.access_token);
+      if (modoAutenticacao === "recuperacao") {
+        await solicitarRedefinicaoSenha(email);
+        setEmailAutenticacao(email);
+        setMensagemAutenticacao(
+          "Se houver uma conta com esse e-mail, enviaremos as instruções de redefinição.",
+        );
+        setModoAutenticacao("entrar");
+      } else if (modoAutenticacao === "redefinicao") {
+        if (!tokenRedefinicao) {
+          setErroAutenticacao("O link de redefinição está inválido. Solicite um novo.");
+          return;
+        }
+        await redefinirSenha(tokenRedefinicao, password);
+        setTokenRedefinicao("");
+        window.history.replaceState({}, "", window.location.pathname);
+        setModoAutenticacao("entrar");
+        setMensagemAutenticacao("Senha alterada. Entre com sua nova senha.");
+      } else {
+        const response = modoAutenticacao === "cadastro"
+          ? await register(email, password)
+          : await login(email, password);
+        setEmailAutenticacao(email);
+        setAccessToken(response.access_token);
+        setAccessTokenState(response.access_token);
+      }
     } catch (requestError) {
-      setAuthError(errorText(requestError));
+      setErroAutenticacao(errorText(requestError));
     } finally {
-      setAuthLoading(false);
+      setCarregandoAutenticacao(false);
     }
   }
 
@@ -132,8 +177,9 @@ export default function App() {
     setWorkOrders([]);
     setMechanics([]);
     setExpenses([]);
-    setAuthMode("login");
-    setAuthError("");
+    setModoAutenticacao("entrar");
+    setErroAutenticacao("");
+    setMensagemAutenticacao("");
     setError("");
   }
 
@@ -197,13 +243,17 @@ export default function App() {
   if (!accessTokenState) {
     return (
       <AuthPage
-        mode={authMode}
-        loading={authLoading}
-        error={authError}
-        onSubmit={submitAuth}
-        onModeChange={(mode) => {
-          setAuthMode(mode);
-          setAuthError("");
+        mode={modoAutenticacao}
+        loading={carregandoAutenticacao}
+        error={erroAutenticacao}
+        message={mensagemAutenticacao}
+        email={emailAutenticacao}
+        onEmailChange={setEmailAutenticacao}
+        onSubmit={enviarFormularioAutenticacao}
+        onModeChange={(modo) => {
+          setModoAutenticacao(modo);
+          setErroAutenticacao("");
+          setMensagemAutenticacao("");
         }}
       />
     );
@@ -485,15 +535,30 @@ export default function App() {
 }
 
 interface AuthPageProps {
-  mode: "register" | "login";
+  mode: ModoAutenticacao;
   loading: boolean;
   error: string;
+  message: string;
+  email: string;
+  onEmailChange: (email: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onModeChange: (mode: "register" | "login") => void;
+  onModeChange: (mode: ModoAutenticacao) => void;
 }
 
-function AuthPage({ mode, loading, error, onSubmit, onModeChange }: AuthPageProps) {
-  const isRegistering = mode === "register";
+function AuthPage({
+  mode,
+  loading,
+  error,
+  message,
+  email,
+  onEmailChange,
+  onSubmit,
+  onModeChange,
+}: AuthPageProps) {
+  const isRegistering = mode === "cadastro";
+  const isLoggingIn = mode === "entrar";
+  const isRecovering = mode === "recuperacao";
+  const isResetting = mode === "redefinicao";
 
   return (
     <main className="app-shell auth-shell">
@@ -506,55 +571,154 @@ function AuthPage({ mode, loading, error, onSubmit, onModeChange }: AuthPageProp
       </header>
       <section className="auth-card">
         <p className="eyebrow">OFICINA PRO · ACESSO SEGURO</p>
-        <h1>{isRegistering ? "Crie sua conta" : "Acesse sua oficina"}</h1>
+        <h1>
+          {isRegistering
+            ? "Crie sua conta"
+            : isLoggingIn
+              ? "Acesse sua oficina"
+              : isRecovering
+                ? "Recuperar senha"
+                : "Redefinir senha"}
+        </h1>
         <p className="auth-description">
-          Seus registros ficam privados e separados dos dados de outras contas.
+          {isRecovering
+            ? "Informe seu e-mail para receber um link seguro para trocar a senha."
+            : isResetting
+              ? "Escolha uma nova senha para acessar sua oficina."
+              : "Seus registros ficam privados e separados dos dados de outras contas."}
         </p>
         {error && <div className="notice notice-error" role="alert">{error}</div>}
+        {message && <div className="notice notice-success" role="status">{message}</div>}
         <form className="service-form" onSubmit={onSubmit}>
-          <label>
-            E-mail
-            <input
-              required
-              type="email"
-              name="email"
-              autoComplete="email"
-              maxLength={254}
-              placeholder="voce@exemplo.com"
-            />
-          </label>
-          <label>
-            Senha
-            <input
-              required
-              type="password"
-              name="password"
-              autoComplete={isRegistering ? "new-password" : "current-password"}
-              minLength={isRegistering ? 12 : 1}
-              maxLength={128}
-              placeholder={isRegistering ? "Mínimo de 12 caracteres" : "Sua senha"}
-            />
-          </label>
+          {!isResetting && (
+            <label>
+              E-mail
+              <input
+                required
+                type="email"
+                name="email"
+                autoComplete="email"
+                maxLength={254}
+                value={email}
+                onChange={(event) => onEmailChange(event.target.value)}
+                placeholder="voce@exemplo.com"
+              />
+            </label>
+          )}
+          {(isRegistering || isLoggingIn) && (
+            <>
+              <CampoSenha
+                label="Senha"
+                name="password"
+                autoComplete={isRegistering ? "new-password" : "current-password"}
+                minLength={isRegistering ? 12 : 1}
+                placeholder={isRegistering ? "Mínimo de 12 caracteres" : "Sua senha"}
+              />
+              {isLoggingIn && (
+                <button
+                  type="button"
+                  className="auth-link"
+                  onClick={() => onModeChange("recuperacao")}
+                >
+                  Esqueci a senha
+                </button>
+              )}
+            </>
+          )}
+          {isResetting && (
+            <>
+              <CampoSenha
+                label="Nova senha"
+                name="password"
+                autoComplete="new-password"
+                minLength={12}
+                placeholder="Mínimo de 12 caracteres"
+              />
+              <CampoSenha
+                label="Confirme a nova senha"
+                name="confirmPassword"
+                autoComplete="new-password"
+                minLength={12}
+                placeholder="Digite novamente a nova senha"
+              />
+            </>
+          )}
           <button className="button button-primary" type="submit" disabled={loading}>
-            {loading
-              ? "Aguarde…"
-              : isRegistering
+            {loading ? "Aguarde…" : (
+              isRegistering
                 ? "Criar conta"
-                : "Entrar"}
+                : isLoggingIn
+                  ? "Entrar"
+                  : isRecovering
+                    ? "Enviar link de recuperação"
+                    : "Salvar nova senha"
+            )}
           </button>
         </form>
         <p className="auth-switch">
-          {isRegistering ? "Já tem uma conta?" : "Ainda não tem uma conta?"}
+          {isRegistering
+            ? "Já tem uma conta?"
+            : isLoggingIn
+              ? "Ainda não tem uma conta?"
+              : "Lembrou da senha?"}
           <button
             type="button"
-            onClick={() => onModeChange(isRegistering ? "login" : "register")}
+            onClick={() => onModeChange(isRegistering ? "entrar" : isLoggingIn ? "cadastro" : "entrar")}
           >
-            {isRegistering ? "Entrar" : "Criar conta"}
+            {isRegistering ? "Entrar" : isLoggingIn ? "Criar conta" : "Entrar"}
           </button>
         </p>
-        <p className="auth-note">A sessão é encerrada automaticamente após 30 minutos.</p>
+        <p className="auth-note">
+          {isResetting
+            ? "O link expira em 30 minutos e só pode ser usado uma vez."
+            : "A sessão é encerrada automaticamente após 30 minutos."}
+        </p>
       </section>
     </main>
+  );
+}
+
+interface CampoSenhaProps {
+  label: string;
+  name: string;
+  autoComplete: string;
+  minLength: number;
+  placeholder: string;
+}
+
+function CampoSenha({
+  label,
+  name,
+  autoComplete,
+  minLength,
+  placeholder,
+}: CampoSenhaProps) {
+  const [senhaVisivel, setSenhaVisivel] = useState(false);
+
+  return (
+    <label className="campo-senha">
+      {label}
+      <span className="campo-senha-controle">
+        <input
+          required
+          type={senhaVisivel ? "text" : "password"}
+          name={name}
+          autoComplete={autoComplete}
+          minLength={minLength}
+          maxLength={128}
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          className="botao-visualizar-senha"
+          aria-label={senhaVisivel ? "Ocultar senha" : "Mostrar senha"}
+          aria-pressed={senhaVisivel}
+          onClick={() => setSenhaVisivel((visivel) => !visivel)}
+        >
+          {senhaVisivel ? "Ocultar" : "Mostrar"}
+        </button>
+      </span>
+    </label>
   );
 }
 
