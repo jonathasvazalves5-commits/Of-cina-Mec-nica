@@ -3,12 +3,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import User, WorkOrder
+from app.models import Mechanic, User, WorkOrder
 from app.schemas import WorkOrderCreate, WorkOrderRead, WorkOrderStatusUpdate
 from app.security import get_current_user
 from app.services.work_orders import can_transition_status
 
-router = APIRouter(prefix="/api/v1/work-orders", tags=["work-orders"])
+router = APIRouter(prefix="/api/v1/work-orders", tags=["ordens-de-servico"])
 
 
 @router.get("", response_model=list[WorkOrderRead])
@@ -34,6 +34,19 @@ def create_work_order(
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> WorkOrder:
+    if payload.mechanic_id is not None:
+        mechanic = session.scalar(
+            select(Mechanic).where(
+                Mechanic.id == payload.mechanic_id,
+                Mechanic.user_id == current_user.id,
+            )
+        )
+        if mechanic is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="O mecânico selecionado não pertence à sua oficina.",
+            )
+
     work_order = WorkOrder(**payload.model_dump(), user_id=current_user.id)
     session.add(work_order)
     session.commit()

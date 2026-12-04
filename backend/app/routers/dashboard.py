@@ -10,7 +10,7 @@ from app.schemas import DashboardRead
 from app.security import get_current_user
 from app.services.dashboard import calculate_monthly_summary
 
-router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
+router = APIRouter(prefix="/api/v1/dashboard", tags=["painel"])
 
 
 def month_bounds(today: date) -> tuple[datetime, datetime]:

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "oficina-pro-api"
 version = "0.1.0"
-description = "API for workshop service orders, expenses, and monthly metrics"
+description = "API para ordens de serviço, despesas e indicadores mensais de oficina"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.13,<2",

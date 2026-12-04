@@ -7,11 +7,12 @@ Projeto desenvolvido para micro-empresas de mecânica para melhorar o dia a dia 
 ## Funcionalidades
 
 - Cadastro e consulta paginada de ordens de serviço.
+- Cadastro da equipe de mecânicos e atribuição de um responsável por ordem.
 - Fluxo de status `open`, `in_progress`, `completed` e `cancelled`.
 - Registro de despesas por categoria.
 - Painel mensal com receita concluída, despesas, custo de peças, lucro líquido e valores a receber.
 - Cadastro e login com senha protegida por Argon2 e tokens JWT de curta duração.
-- Isolamento por conta: cada usuário só pode consultar ou alterar suas próprias ordens, despesas e indicadores.
+- Isolamento por conta: cada usuário só pode consultar ou alterar sua própria equipe, ordens, despesas e indicadores.
 - Valores financeiros armazenados em centavos para evitar erros de ponto flutuante.
 - API documentada automaticamente pelo OpenAPI do FastAPI.
 
@@ -97,6 +98,8 @@ O workflow do GitHub Actions executa testes e verificações de tipos em cada pu
 | `GET` | `/api/v1/work-orders?limit=20&offset=0` | Lista ordens da conta autenticada |
 | `POST` | `/api/v1/work-orders` | Cria uma ordem para a conta autenticada |
 | `PATCH` | `/api/v1/work-orders/{id}/status` | Atualiza o status de uma ordem própria |
+| `GET` | `/api/v1/mechanics` | Lista os mecânicos da conta autenticada |
+| `POST` | `/api/v1/mechanics` | Cadastra um mecânico para a conta autenticada |
 | `GET` | `/api/v1/expenses?limit=20&offset=0` | Lista despesas da conta autenticada |
 | `POST` | `/api/v1/expenses` | Registra uma despesa para a conta autenticada |
 
@@ -112,7 +115,3 @@ O workflow do GitHub Actions executa testes e verificações de tipos em cada pu
 - Clientes e veículos como entidades próprias.
 - Exportação CSV e trilha de auditoria.
 - Testes de integração com PostgreSQL em container.
-
----
-
-**English summary:** A full-stack workshop management application for service orders, expenses, and monthly business metrics. It uses React and TypeScript, FastAPI, SQLAlchemy, PostgreSQL, Alembic, Docker Compose, and automated CI checks.

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import {
   createWorkOrder,
+  createMechanic,
   getDashboard,
   getExpenses,
+  getMechanics,
   getWorkOrders,
   login,
   register,
@@ -11,7 +13,7 @@ import {
   updateWorkOrderStatus,
 } from "./api";
 import { formatBRL, parseMoneyToCents } from "./lib/format";
-import type { Dashboard, Expense, WorkOrder, WorkOrderStatus } from "./types";
+import type { Dashboard, Expense, Mechanic, WorkOrder, WorkOrderStatus } from "./types";
 
 const statusLabels: Record<WorkOrderStatus, string> = {
   open: "Aberta",
@@ -26,6 +28,7 @@ interface WorkOrderForm {
   description: string;
   amount: string;
   cost: string;
+  mechanic_id: string;
 }
 
 const emptyForm: WorkOrderForm = {
@@ -34,6 +37,7 @@ const emptyForm: WorkOrderForm = {
   description: "",
   amount: "",
   cost: "",
+  mechanic_id: "",
 };
 
 function errorText(error: unknown): string {
@@ -47,22 +51,27 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [mechanics, setMechanics] = useState<Mechanic[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [form, setForm] = useState(emptyForm);
+  const [mechanicName, setMechanicName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingMechanic, setSavingMechanic] = useState(false);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     setError("");
     try {
-      const [nextDashboard, nextWorkOrders, nextExpenses] = await Promise.all([
+      const [nextDashboard, nextWorkOrders, nextMechanics, nextExpenses] = await Promise.all([
         getDashboard(),
         getWorkOrders(),
+        getMechanics(),
         getExpenses(),
       ]);
       setDashboard(nextDashboard);
       setWorkOrders(nextWorkOrders);
+      setMechanics(nextMechanics);
       setExpenses(nextExpenses);
     } catch (requestError) {
       setError(errorText(requestError));
@@ -79,6 +88,7 @@ export default function App() {
       setAuthError("Sua sessão expirou. Entre novamente para continuar.");
       setDashboard(null);
       setWorkOrders([]);
+      setMechanics([]);
       setExpenses([]);
       setError("");
     };
@@ -120,6 +130,7 @@ export default function App() {
     setAccessTokenState(null);
     setDashboard(null);
     setWorkOrders([]);
+    setMechanics([]);
     setExpenses([]);
     setAuthMode("login");
     setAuthError("");
@@ -137,6 +148,7 @@ export default function App() {
         description: form.description.trim(),
         amount_cents: parseMoneyToCents(form.amount),
         cost_cents: form.cost.trim() ? parseMoneyToCents(form.cost) : 0,
+        mechanic_id: form.mechanic_id ? Number(form.mechanic_id) : null,
       });
       setForm(emptyForm);
       await refresh();
@@ -144,6 +156,21 @@ export default function App() {
       setError(errorText(requestError));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function submitMechanic(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSavingMechanic(true);
+    try {
+      await createMechanic(mechanicName.trim());
+      setMechanicName("");
+      await refresh();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setSavingMechanic(false);
     }
   }
 
@@ -275,6 +302,9 @@ export default function App() {
                         <div className="order-main">
                           <strong>{order.customer_name}</strong>
                           <span>{order.vehicle} · {order.description}</span>
+                          <small className="order-mechanic">
+                            Mecânico: {order.mechanic_name ?? "Não atribuído"}
+                          </small>
                         </div>
                         <div className="order-side">
                           <strong>{formatBRL(order.amount_cents)}</strong>
@@ -339,6 +369,21 @@ export default function App() {
                       placeholder="Ex.: revisão do sistema de freios"
                     />
                   </label>
+                  <label>
+                    Mecânico responsável
+                    <select
+                      value={form.mechanic_id}
+                      onChange={(event) => setForm({ ...form, mechanic_id: event.target.value })}
+                    >
+                      <option value="">Não atribuído</option>
+                      {mechanics.map((mechanic) => (
+                        <option key={mechanic.id} value={mechanic.id}>{mechanic.name}</option>
+                      ))}
+                    </select>
+                    {mechanics.length === 0 && (
+                      <small className="field-hint">Cadastre os mecânicos da equipe abaixo.</small>
+                    )}
+                  </label>
                   <div className="form-row">
                     <label>
                       Valor cobrado (R$)
@@ -365,6 +410,46 @@ export default function App() {
                   </button>
                 </form>
               </aside>
+            </section>
+
+            <section className="panel mechanics-panel">
+              <div className="panel-heading">
+                <div>
+                  <p className="eyebrow">EQUIPE DA OFICINA</p>
+                  <h2>Mecânicos</h2>
+                </div>
+                <span className="count-pill">{mechanics.length} cadastrados</span>
+              </div>
+              <div className="mechanics-content">
+                <form className="mechanic-form" onSubmit={(event) => void submitMechanic(event)}>
+                  <label>
+                    Nome do profissional
+                    <input
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={mechanicName}
+                      onChange={(event) => setMechanicName(event.target.value)}
+                      placeholder="Nome do mecânico"
+                    />
+                  </label>
+                  <button className="button button-primary" type="submit" disabled={savingMechanic}>
+                    {savingMechanic ? "Salvando…" : "Adicionar mecânico"}
+                  </button>
+                </form>
+                {mechanics.length === 0 ? (
+                  <p className="muted mechanics-empty">Cadastre os profissionais para poder atribuí-los às ordens.</p>
+                ) : (
+                  <ul className="mechanic-list">
+                    {mechanics.map((mechanic) => (
+                      <li key={mechanic.id}>
+                        <span className="mechanic-avatar">{mechanic.name.slice(0, 1).toUpperCase()}</span>
+                        <strong>{mechanic.name}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </section>
 
             <section className="panel expenses-panel">

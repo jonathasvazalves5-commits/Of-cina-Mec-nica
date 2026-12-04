@@ -1,7 +1,14 @@
 export type WorkOrderStatus = "open" | "in_progress" | "completed" | "cancelled";
 
+export interface Mechanic {
+  id: number;
+  name: string;
+}
+
 export interface WorkOrder {
   id: number;
+  mechanic_id: number | null;
+  mechanic_name: string | null;
   customer_name: string;
   vehicle: string;
   description: string;

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
@@ -17,5 +17,54 @@ describe("authentication", () => {
 
     expect(screen.getByRole("heading", { name: "Crie sua conta" })).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the mechanic roster and the responsible mechanic on orders", async () => {
+    const responses: Record<string, unknown> = {
+      "/api/v1/auth/register": { access_token: "test-token", token_type: "bearer" },
+      "/api/v1/dashboard": {
+        revenue_cents: 0,
+        expenses_cents: 0,
+        parts_cost_cents: 0,
+        profit_cents: 0,
+        receivables_cents: 0,
+        completed_orders: 0,
+      },
+      "/api/v1/work-orders?limit=20": [{
+        id: 1,
+        mechanic_id: 7,
+        mechanic_name: "João Silva",
+        customer_name: "Ana Costa",
+        vehicle: "Hatch 2020",
+        description: "Revisão do sistema de freios",
+        status: "open",
+        amount_cents: 100_000,
+        cost_cents: 25_000,
+        opened_at: "2026-12-03T12:00:00Z",
+      }],
+      "/api/v1/mechanics": [{ id: 7, name: "João Silva" }],
+      "/api/v1/expenses?limit=5": [],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const body = responses[String(input)] ?? {};
+      return new Response(JSON.stringify(body), {
+        status: String(input).endsWith("/auth/register") ? 201 : 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("E-mail"), {
+      target: { value: "workshop@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Senha"), {
+      target: { value: "secure-password-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+
+    expect(await screen.findByRole("heading", { name: "Mecânicos" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "João Silva" })).toBeTruthy();
+    expect(screen.getByText("Mecânico: João Silva")).toBeTruthy();
   });
 });

@@ -83,10 +83,20 @@ h2 { margin: 0; color: #edf2ed; font-size: 18px; letter-spacing: -.45px; }
 .empty-state p { margin: 7px 0 0; color: #849186; font-size: 11px; }
 .service-form { display: flex; flex-direction: column; gap: 13px; }
 .service-form label { display: flex; flex-direction: column; gap: 7px; color: #aeb9b0; font-size: 11px; font-weight: 600; }
-.service-form input { width: 100%; height: 39px; padding: 0 11px; border: 1px solid #344137; border-radius: 8px; outline: none; background: #111813; color: #e6ede7; font-size: 12px; }
-.service-form input:focus { border-color: #95c863; box-shadow: 0 0 0 3px #95c86320; }
-.service-form input::placeholder { color: #657269; }
+.service-form input, .service-form select, .mechanic-form input { width: 100%; height: 39px; padding: 0 11px; border: 1px solid #344137; border-radius: 8px; outline: none; background: #111813; color: #e6ede7; font-size: 12px; }
+.service-form input:focus, .service-form select:focus, .mechanic-form input:focus { border-color: #95c863; box-shadow: 0 0 0 3px #95c86320; }
+.service-form input::placeholder, .mechanic-form input::placeholder { color: #657269; }
+.field-hint { color: #849186; font-size: 10px; font-weight: 400; }
+.order-mechanic { color: #94a398; font-size: 10px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mechanics-panel { margin-top: 18px; }
+.mechanics-content { display: grid; grid-template-columns: minmax(220px, .7fr) 1fr; gap: 24px; align-items: start; }
+.mechanic-form { display: flex; align-items: end; gap: 10px; }
+.mechanic-form label { display: flex; flex: 1; flex-direction: column; gap: 7px; color: #aeb9b0; font-size: 11px; font-weight: 600; }
+.mechanic-list { display: flex; flex-wrap: wrap; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.mechanic-list li { display: flex; align-items: center; gap: 8px; padding: 7px 11px 7px 7px; border: 1px solid #334239; border-radius: 24px; color: #dce5dd; font-size: 11px; }
+.mechanic-avatar { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: #263428; color: #b6f36a; font-weight: 700; }
+.mechanics-empty { margin: 0; align-self: center; }
 .expenses-panel { margin-top: 18px; }
 .expenses-list { display: flex; flex-direction: column; }
 .expense-row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid #29332c; color: #d3ddd4; font-size: 12px; }
@@ -115,4 +125,6 @@ h2 { margin: 0; color: #edf2ed; font-size: 18px; letter-spacing: -.45px; }
   .order-row { gap: 8px; }
   .order-side strong { font-size: 10px; }
   .form-row { grid-template-columns: 1fr; }
+  .mechanics-content { grid-template-columns: 1fr; gap: 16px; }
+  .mechanic-form { align-items: stretch; flex-direction: column; }
 }

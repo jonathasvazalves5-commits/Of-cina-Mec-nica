@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   Dashboard,
   Expense,
+  Mechanic,
   WorkOrder,
   WorkOrderStatus,
 } from "./types";
@@ -64,6 +65,17 @@ export function getWorkOrders(): Promise<WorkOrder[]> {
   return request<WorkOrder[]>("/work-orders?limit=20");
 }
 
+export function getMechanics(): Promise<Mechanic[]> {
+  return request<Mechanic[]>("/mechanics");
+}
+
+export function createMechanic(name: string): Promise<Mechanic> {
+  return request<Mechanic>("/mechanics", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
 export function getExpenses(): Promise<Expense[]> {
   return request<Expense[]>("/expenses?limit=5");
 }
@@ -71,7 +83,7 @@ export function getExpenses(): Promise<Expense[]> {
 export function createWorkOrder(
   input: Pick<
     WorkOrder,
-    "customer_name" | "vehicle" | "description" | "amount_cents" | "cost_cents"
+    "customer_name" | "vehicle" | "description" | "amount_cents" | "cost_cents" | "mechanic_id"
   >,
 ): Promise<WorkOrder> {
   return request<WorkOrder>("/work-orders", {

@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
-from app.routers import auth, dashboard, expenses, work_orders
+from app.routers import auth, dashboard, expenses, mechanics, work_orders
 
 settings = get_settings()
 
@@ -25,6 +25,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(work_orders.router)
+app.include_router(mechanics.router)
 app.include_router(expenses.router)
 app.include_router(dashboard.router)
 
@@ -39,6 +40,6 @@ if frontend_dist.is_dir():
         return FileResponse(frontend_dist / "index.html")
 
 
-@app.get("/api/v1/health", tags=["health"])
-def health_check() -> dict[str, str]:
+@app.get("/api/v1/health", tags=["saude"])
+def verificar_disponibilidade() -> dict[str, str]:
     return {"status": "ok"}

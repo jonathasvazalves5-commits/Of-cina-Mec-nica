@@ -7,7 +7,7 @@ from app.models import Expense, User
 from app.schemas import ExpenseCreate, ExpenseRead
 from app.security import get_current_user
 
-router = APIRouter(prefix="/api/v1/expenses", tags=["expenses"])
+router = APIRouter(prefix="/api/v1/expenses", tags=["despesas"])
 
 
 @router.get("", response_model=list[ExpenseRead])
