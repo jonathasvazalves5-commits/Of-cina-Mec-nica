@@ -27,13 +27,13 @@ FastAPI (8000) ---- SQLAlchemy ---- PostgreSQL (5432)
           +---- Alembic migrations
 ```
 
-O front-end fala com a API pelo proxy do Vite. O banco é inicializado por uma migração explícita; a aplicação não cria tabelas implicitamente ao iniciar.
+O front-end fala com a API pelo proxy do Vite. O schema é versionado com Alembic; localmente a migração é executada de forma explícita, e o container a aplica antes de iniciar a API.
 
 ## Deploy no Render
 
-O arquivo `render.yaml` configura o serviço web e um PostgreSQL privado na região da Virgínia; o serviço Docker compila a interface e a API serve os arquivos estáticos na mesma origem. O Render gera `JWT_SECRET` e injeta a conexão interna do banco automaticamente. O plano configurado começa em aproximadamente US$ 13,30/mês, sujeito aos preços e ao uso atuais do Render.
+O arquivo `render.yaml` configura temporariamente o serviço web e o PostgreSQL gratuitos na região da Virgínia; o serviço Docker compila a interface e a API serve os arquivos estáticos na mesma origem. O Render gera `JWT_SECRET` e injeta a conexão interna do banco automaticamente. No plano gratuito, o serviço web suspende após 15 minutos sem tráfego e pode levar cerca de um minuto para voltar; o banco de 1 GB expira após 30 dias, não inclui backups e pode ser atualizado para um plano pago durante o prazo de recuperação de 14 dias.
 
-Para publicar, conecte o repositório `Of-cina-Mec-nica` ao Render usando **New > Blueprint** e confirme os recursos pagos definidos no blueprint. O endpoint `/api/v1/health` é usado para verificar a disponibilidade.
+Para publicar, conecte o repositório `Of-cina-Mec-nica` ao Render usando **New > Blueprint**. O endpoint `/api/v1/health` é usado para verificar a disponibilidade.
 
 ## Executar localmente
 
