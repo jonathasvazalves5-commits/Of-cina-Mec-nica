@@ -24,6 +24,8 @@ services:
       CORS_ORIGINS: http://localhost:5173
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-do-not-use-in-production}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
     ports:
       - "8000:8000"
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

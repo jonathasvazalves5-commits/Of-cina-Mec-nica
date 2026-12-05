@@ -80,13 +80,18 @@ describe("authentication", () => {
     expect(senha.getAttribute("type")).toBe("password");
   });
 
-  it("requests a recovery link from the sign-in screen", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      mensagem: "Se houver uma conta com esse e-mail, enviaremos as instruções de redefinição.",
-    }), {
-      status: 202,
-      headers: { "Content-Type": "application/json" },
-    }));
+  it("requests a recovery code and resets the password in the app", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const isReset = String(input).endsWith("/auth/redefinir-senha");
+      return new Response(JSON.stringify({
+        mensagem: isReset
+          ? "Senha redefinida com sucesso. Faça login novamente."
+          : "Se houver uma conta com esse e-mail, enviaremos um código de recuperação.",
+      }), {
+        status: isReset ? 200 : 202,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
@@ -95,12 +100,36 @@ describe("authentication", () => {
     fireEvent.change(screen.getByLabelText("E-mail"), {
       target: { value: "oficina@example.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar link de recuperação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
 
     expect(await screen.findByText(/Se houver uma conta com esse e-mail/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/auth/solicitar-redefinicao-senha",
       expect.objectContaining({ method: "POST" }),
+    );
+
+    fireEvent.change(screen.getByLabelText("Código de recuperação"), {
+      target: { value: "12345678" },
+    });
+    fireEvent.change(screen.getByLabelText("Nova senha"), {
+      target: { value: "senha-nova-segura-123" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirme a nova senha"), {
+      target: { value: "senha-nova-segura-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
+
+    expect(await screen.findByText("Senha alterada. Entre com sua nova senha.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/redefinir-senha",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          email: "oficina@example.com",
+          codigo: "12345678",
+          nova_senha: "senha-nova-segura-123",
+        }),
+      }),
     );
   });
 
@@ -129,41 +158,49 @@ describe("authentication", () => {
     fireEvent.change(screen.getByLabelText("E-mail"), {
       target: { value: "oficina@example.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar link de recuperação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
 
     expect(await screen.findByText("A recuperação de senha ainda não está configurada.")).toBeTruthy();
   });
 
-  it("submits a new password from a reset link", async () => {
-    window.history.replaceState({}, "", "/?token=token-de-redefinicao-comprido-1234567890");
+  it("explains when the API cannot be reached during password recovery", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Esqueci a senha" }));
+    fireEvent.change(screen.getByLabelText("E-mail"), {
+      target: { value: "oficina@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+
+    expect(await screen.findByText(
+      "Não foi possível conectar ao servidor da Oficina Pro. Verifique se a API está online e tente novamente.",
+    )).toBeTruthy();
+  });
+
+  it("allows requesting another code from the reset form", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      mensagem: "Senha redefinida com sucesso. Faça login novamente.",
+      mensagem: "Se houver uma conta com esse e-mail, enviaremos um código.",
     }), {
-      status: 200,
+      status: 202,
       headers: { "Content-Type": "application/json" },
     }));
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
-    expect(window.location.search).toBe("");
-    fireEvent.change(screen.getByLabelText("Nova senha"), {
-      target: { value: "senha-nova-segura-123" },
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Esqueci a senha" }));
+    fireEvent.change(screen.getByLabelText("E-mail"), {
+      target: { value: "oficina@example.com" },
     });
-    fireEvent.change(screen.getByLabelText("Confirme a nova senha"), {
-      target: { value: "senha-nova-segura-123" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar nova senha" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar outro código" }));
 
-    expect(await screen.findByText("Senha alterada. Entre com sua nova senha.")).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/auth/redefinir-senha",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({
-          token: "token-de-redefinicao-comprido-1234567890",
-          nova_senha: "senha-nova-segura-123",
-        }),
-      }),
-    );
+    expect(screen.getByRole("button", { name: "Enviar código" })).toBeTruthy();
+    expect(screen.getByLabelText("E-mail").getAttribute("readOnly")).toBe(null);
   });
 });

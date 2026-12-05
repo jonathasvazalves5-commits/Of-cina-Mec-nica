@@ -13,7 +13,8 @@ Projeto desenvolvido para micro-empresas de mecânica para melhorar o dia a dia 
 - Painel mensal com receita concluída, despesas, custo de peças, lucro líquido e valores a receber.
 - Cadastro e login com senha protegida por Argon2 e tokens JWT de curta duração.
 - Botão para mostrar ou ocultar a senha durante a digitação.
-- Redefinição segura de senha por link de uso único enviado por e-mail, válido por 30 minutos.
+- Recuperação de senha por código de 8 dígitos enviado por e-mail, válido por 10 minutos e limitado a cinco tentativas.
+- Interface responsiva com imagens de carros de diferentes décadas e animações compatíveis com a preferência por movimento reduzido.
 - Isolamento por conta: cada usuário só pode consultar ou alterar sua própria equipe, ordens, despesas e indicadores.
 - Valores financeiros armazenados em centavos para evitar erros de ponto flutuante.
 - API documentada automaticamente pelo OpenAPI do FastAPI.
@@ -38,7 +39,15 @@ O arquivo `render.yaml` configura temporariamente o serviço web e o PostgreSQL 
 
 Para publicar, conecte o repositório `Of-cina-Mec-nica` ao Render usando **New > Blueprint**. O endpoint `/api/v1/health` é usado para verificar a disponibilidade.
 
-Para habilitar a recuperação de senha, crie uma conta no Brevo, verifique um remetente e configure `BREVO_API_KEY`, `EMAIL_REMETENTE` e `URL_APLICACAO` nas variáveis de ambiente do serviço web. No Render, configure esses valores em **Environment**; nunca publique a chave da API no GitHub. Sem essa configuração, o cadastro e o login continuam disponíveis, mas a solicitação de redefinição informa que o envio não está configurado.
+Para habilitar a recuperação de senha, o proprietário da aplicação deve configurar uma conta no Brevo, verificar um remetente e adicionar `BREVO_API_KEY` e `EMAIL_REMETENTE` às variáveis de ambiente do serviço web. No Render, configure os dois valores em **Environment**; nunca publique a chave da API no GitHub. O usuário final só precisa informar seu e-mail e o código recebido, sem criar conta ou entrar no Brevo. Sem essa configuração, o cadastro e o login continuam disponíveis, mas a solicitação de redefinição informa que o envio não está configurado.
+
+### Créditos das fotografias
+
+As imagens são usadas como elementos visuais decorativos; os créditos e licenças também aparecem na interface.
+
+- [BMW 730i (1990)](https://commons.wikimedia.org/wiki/File:BMW_730i_(E32)_registered_August_1990_2986cc.jpg) — Charles01, CC BY-SA 4.0.
+- [BMW 535i F10 (2010)](https://commons.wikimedia.org/wiki/File:BMW_535i_F10_(5227267038).jpg) — Christian Flores, CC BY-SA 2.0.
+- [Tesla Model 3 (2024)](https://commons.wikimedia.org/wiki/File:Tesla_Model_3,_EMS_2024,_Essen_(P1032260).jpg) — Matti Blume, CC BY-SA 4.0.
 
 ## Executar localmente
 
@@ -98,8 +107,8 @@ O workflow do GitHub Actions executa testes e verificações de tipos em cada pu
 | `POST` | `/api/v1/auth/register` | Cria uma conta e inicia a sessão |
 | `POST` | `/api/v1/auth/login` | Inicia uma sessão |
 | `GET` | `/api/v1/auth/me` | Retorna a conta autenticada |
-| `POST` | `/api/v1/auth/solicitar-redefinicao-senha` | Envia por e-mail um link de redefinição |
-| `POST` | `/api/v1/auth/redefinir-senha` | Redefine a senha com um token válido |
+| `POST` | `/api/v1/auth/solicitar-redefinicao-senha` | Envia por e-mail um código de redefinição |
+| `POST` | `/api/v1/auth/redefinir-senha` | Redefine a senha com e-mail e código válidos |
 | `GET` | `/api/v1/dashboard` | Indicadores do mês atual (requer autenticação) |
 | `GET` | `/api/v1/work-orders?limit=20&offset=0` | Lista ordens da conta autenticada |
 | `POST` | `/api/v1/work-orders` | Cria uma ordem para a conta autenticada |

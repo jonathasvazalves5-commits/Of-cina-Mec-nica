@@ -33,7 +33,8 @@ class SolicitacaoRedefinicaoSenha(BaseModel):
 
 
 class RedefinicaoSenha(BaseModel):
-    token: str = Field(min_length=32, max_length=128)
+    email: EmailStr = Field(max_length=254)
+    codigo: str = Field(pattern=r"^\d{8}$")
     nova_senha: str = Field(min_length=12, max_length=128)
 
 

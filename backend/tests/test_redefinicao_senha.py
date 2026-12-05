@@ -1,5 +1,3 @@
-from urllib.parse import parse_qs, urlsplit
-
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -11,7 +9,6 @@ def configuracoes_email() -> Settings:
         jwt_secret="test-secret-that-is-at-least-32-bytes-long",
         chave_api_brevo="chave-de-teste",
         email_remetente="oficina@example.com",
-        url_aplicacao="https://oficina.example.com",
     )
 
 
@@ -24,7 +21,9 @@ def test_solicitacao_e_redefinicao_de_senha(
     monkeypatch.setattr(
         rota_autenticacao,
         "enviar_email_redefinicao",
-        lambda destinatario, link, configuracoes: emails_enviados.append((destinatario, link)),
+        lambda destinatario, codigo, configuracoes: emails_enviados.append(
+            (destinatario, codigo)
+        ),
     )
     cadastro = client.post(
         "/api/v1/auth/register",
@@ -39,7 +38,9 @@ def test_solicitacao_e_redefinicao_de_senha(
     assert solicitacao.status_code == 202
     assert len(emails_enviados) == 1
     assert emails_enviados[0][0] == "oficina@example.com"
-    token = parse_qs(urlsplit(emails_enviados[0][1]).query)["token"][0]
+    codigo = emails_enviados[0][1]
+    assert len(codigo) == 8
+    assert codigo.isdigit()
 
     repetida = client.post(
         "/api/v1/auth/solicitar-redefinicao-senha",
@@ -55,7 +56,11 @@ def test_solicitacao_e_redefinicao_de_senha(
 
     redefinicao = client.post(
         "/api/v1/auth/redefinir-senha",
-        json={"token": token, "nova_senha": "senha-nova-segura-456"},
+        json={
+            "email": "oficina@example.com",
+            "codigo": codigo,
+            "nova_senha": "senha-nova-segura-456",
+        },
     )
     assert redefinicao.status_code == 200
     assert client.post(
@@ -68,8 +73,59 @@ def test_solicitacao_e_redefinicao_de_senha(
     ).status_code == 200
     assert client.post(
         "/api/v1/auth/redefinir-senha",
-        json={"token": token, "nova_senha": "outra-senha-segura-789"},
+        json={
+            "email": "oficina@example.com",
+            "codigo": codigo,
+            "nova_senha": "outra-senha-segura-789",
+        },
     ).status_code == 400
+
+
+def test_codigo_e_bloqueado_apos_cinco_tentativas(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(rota_autenticacao, "get_settings", configuracoes_email)
+    emails_enviados: list[str] = []
+    monkeypatch.setattr(
+        rota_autenticacao,
+        "enviar_email_redefinicao",
+        lambda destinatario, codigo, configuracoes: emails_enviados.append(codigo),
+    )
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": "oficina@example.com", "password": "senha-antiga-segura-123"},
+    )
+    client.post(
+        "/api/v1/auth/solicitar-redefinicao-senha",
+        json={"email": "oficina@example.com"},
+    )
+    codigo_errado = "00000000" if emails_enviados[0] != "00000000" else "00000001"
+
+    for _ in range(5):
+        response = client.post(
+            "/api/v1/auth/redefinir-senha",
+            json={
+                "email": "oficina@example.com",
+                "codigo": codigo_errado,
+                "nova_senha": "senha-nova-segura-456",
+            },
+        )
+        assert response.status_code == 400
+
+    response = client.post(
+        "/api/v1/auth/redefinir-senha",
+        json={
+            "email": "oficina@example.com",
+            "codigo": emails_enviados[0],
+            "nova_senha": "senha-nova-segura-456",
+        },
+    )
+    assert response.status_code == 400
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"email": "oficina@example.com", "password": "senha-antiga-segura-123"},
+    ).status_code == 200
 
 
 def test_redefinicao_informa_quando_o_brevo_nao_esta_configurado(
@@ -88,7 +144,10 @@ def test_redefinicao_informa_quando_o_brevo_nao_esta_configurado(
     )
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "A recuperação de senha ainda não está configurada."
+    assert response.json()["detail"] == (
+        "O envio de recuperação não está configurado. "
+        "No Render, configure BREVO_API_KEY e EMAIL_REMETENTE."
+    )
 
 
 def test_redefinicao_rejeita_senha_curta(
@@ -96,7 +155,11 @@ def test_redefinicao_rejeita_senha_curta(
 ) -> None:
     response = client.post(
         "/api/v1/auth/redefinir-senha",
-        json={"token": "token-invalido-com-tamanho-suficiente-123456", "nova_senha": "curta"},
+        json={
+            "email": "oficina@example.com",
+            "codigo": "12345678",
+            "nova_senha": "curta",
+        },
     )
 
     assert response.status_code == 422

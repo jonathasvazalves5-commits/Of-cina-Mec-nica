@@ -1,8 +1,8 @@
 import hashlib
+import hmac
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
@@ -34,8 +34,13 @@ def _data_hora_utc(valor: datetime) -> datetime:
 
 def _resposta_generica_redefinicao() -> MensagemResposta:
     return MensagemResposta(
-        mensagem="Se houver uma conta com esse e-mail, enviaremos as instruções de redefinição."
+        mensagem="Se houver uma conta com esse e-mail, enviaremos um código de recuperação."
     )
+
+
+def _hash_codigo_redefinicao(codigo: str, segredo: str) -> str:
+    conteudo = f"redefinicao-senha:{codigo}".encode()
+    return hmac.new(segredo.encode("utf-8"), conteudo, hashlib.sha256).hexdigest()
 
 
 @router.post("/register", response_model=AuthToken, status_code=status.HTTP_201_CREATED)
@@ -93,11 +98,14 @@ def solicitar_redefinicao_senha(
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="A recuperação de senha ainda não está configurada.",
+            detail=(
+                "O envio de recuperação não está configurado. "
+                "No Render, configure BREVO_API_KEY e EMAIL_REMETENTE."
+            ),
         )
 
     email = str(payload.email).strip().lower()
-    usuario = session.scalar(select(User).where(User.email == email))
+    usuario = session.scalar(select(User).where(User.email == email).with_for_update())
     if usuario is None:
         return _resposta_generica_redefinicao()
 
@@ -114,18 +122,28 @@ def solicitar_redefinicao_senha(
     ):
         return _resposta_generica_redefinicao()
 
-    token = secrets.token_urlsafe(32)
+    session.execute(
+        update(TokenRedefinicaoSenha)
+        .where(
+            TokenRedefinicaoSenha.usuario_id == usuario.id,
+            TokenRedefinicaoSenha.usado_em.is_(None),
+        )
+        .values(usado_em=agora)
+    )
+    codigo = f"{secrets.randbelow(100_000_000):08d}"
     registro = TokenRedefinicaoSenha(
         usuario_id=usuario.id,
-        hash_token=hashlib.sha256(token.encode("utf-8")).hexdigest(),
-        expira_em=agora + timedelta(minutes=30),
+        hash_token=_hash_codigo_redefinicao(
+            codigo,
+            configuracoes.jwt_secret.get_secret_value(),
+        ),
+        expira_em=agora + timedelta(minutes=10),
     )
     session.add(registro)
     session.commit()
 
-    link = f"{configuracoes.url_aplicacao}/?{urlencode({'token': token})}"
     try:
-        enviar_email_redefinicao(email, link, configuracoes)
+        enviar_email_redefinicao(email, codigo, configuracoes)
     except FalhaNoEnvioDeEmail as error:
         session.delete(registro)
         session.commit()
@@ -146,25 +164,43 @@ def redefinir_senha(
     payload: RedefinicaoSenha,
     session: Session = Depends(get_session),
 ) -> MensagemResposta:
-    hash_token = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
-    registro = session.scalar(
-        select(TokenRedefinicaoSenha).where(
-            TokenRedefinicaoSenha.hash_token == hash_token,
-            TokenRedefinicaoSenha.usado_em.is_(None),
-        ).with_for_update()
-    )
-    agora = datetime.now(UTC)
-    if registro is None or _data_hora_utc(registro.expira_em) <= agora:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="O link é inválido ou expirou. Solicite uma nova redefinição.",
-        )
-
-    usuario = session.get(User, registro.usuario_id)
+    email = str(payload.email).strip().lower()
+    usuario = session.scalar(select(User).where(User.email == email))
     if usuario is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="O link é inválido ou expirou. Solicite uma nova redefinição.",
+            detail="O código é inválido ou expirou. Solicite outro código.",
+        )
+
+    registro = session.scalar(
+        select(TokenRedefinicaoSenha).where(
+            TokenRedefinicaoSenha.usuario_id == usuario.id,
+            TokenRedefinicaoSenha.usado_em.is_(None),
+        ).order_by(TokenRedefinicaoSenha.criado_em.desc()).limit(1).with_for_update()
+    )
+    agora = datetime.now(UTC)
+    if (
+        registro is None
+        or _data_hora_utc(registro.expira_em) <= agora
+        or registro.tentativas >= 5
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="O código é inválido ou expirou. Solicite outro código.",
+        )
+
+    hash_codigo = _hash_codigo_redefinicao(
+        payload.codigo,
+        get_settings().jwt_secret.get_secret_value(),
+    )
+    if not hmac.compare_digest(registro.hash_token, hash_codigo):
+        registro.tentativas += 1
+        if registro.tentativas >= 5:
+            registro.usado_em = agora
+        session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="O código é inválido ou expirou. Solicite outro código.",
         )
 
     usuario.hashed_password = hash_password(payload.nova_senha)

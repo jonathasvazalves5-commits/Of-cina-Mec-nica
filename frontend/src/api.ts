@@ -48,10 +48,20 @@ async function request<T>(
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
 
-  const response = await fetch(`/api/v1${path}`, {
-    ...init,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      ...init,
+      headers,
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        "Não foi possível conectar ao servidor da Oficina Pro. Verifique se a API está online e tente novamente.",
+      );
+    }
+    throw error;
+  }
 
   if (!response.ok) {
     const corpo = await response.text();
@@ -90,10 +100,14 @@ export function solicitarRedefinicaoSenha(email: string): Promise<MensagemRespos
   );
 }
 
-export function redefinirSenha(token: string, novaSenha: string): Promise<MensagemResposta> {
+export function redefinirSenha(
+  email: string,
+  codigo: string,
+  novaSenha: string,
+): Promise<MensagemResposta> {
   return request<MensagemResposta>(
     "/auth/redefinir-senha",
-    { method: "POST", body: JSON.stringify({ token, nova_senha: novaSenha }) },
+    { method: "POST", body: JSON.stringify({ email, codigo, nova_senha: novaSenha }) },
     false,
   );
 }

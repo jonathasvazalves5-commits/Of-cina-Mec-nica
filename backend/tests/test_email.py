@@ -23,7 +23,7 @@ def test_email_de_redefinicao_usa_a_api_https_do_brevo(monkeypatch) -> None:
 
     servico_email.enviar_email_redefinicao(
         "cliente@example.com",
-        "https://oficina.example.com/?token=token-de-teste",
+        "12345678",
         configuracoes,
     )
 
@@ -32,4 +32,5 @@ def test_email_de_redefinicao_usa_a_api_https_do_brevo(monkeypatch) -> None:
     assert tempo_limite == 15
     assert cabecalhos["Api-key"] == "chave-de-teste"
     assert conteudo["to"] == [{"email": "cliente@example.com"}]
-    assert "token-de-teste" in conteudo["textContent"]
+    assert "12345678" in conteudo["textContent"]
+    assert "10 minutos" in conteudo["textContent"]

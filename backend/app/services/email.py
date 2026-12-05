@@ -10,21 +10,27 @@ class FalhaNoEnvioDeEmail(Exception):
 
 def enviar_email_redefinicao(
     destinatario: str,
-    link_redefinicao: str,
+    codigo: str,
     configuracoes: Settings,
 ) -> None:
-    if configuracoes.chave_api_brevo is None or not configuracoes.email_remetente:
+    if (
+        configuracoes.chave_api_brevo is None
+        or not configuracoes.chave_api_brevo.get_secret_value().strip()
+        or not configuracoes.email_remetente
+        or not configuracoes.email_remetente.strip()
+    ):
         raise FalhaNoEnvioDeEmail("O envio de e-mail não está configurado.")
 
     conteudo = (
         "Recebemos um pedido para redefinir a senha da sua conta Oficina Pro.\n\n"
-        f"Use este link em até 30 minutos: {link_redefinicao}\n\n"
+        f"Seu código de recuperação é: {codigo}\n"
+        "Ele pode ser usado uma vez e expira em 10 minutos. Digite-o na tela de recuperação.\n\n"
         "Se você não solicitou a redefinição, ignore esta mensagem."
     )
     payload = {
         "sender": {"name": "Oficina Pro", "email": configuracoes.email_remetente},
         "to": [{"email": destinatario}],
-        "subject": "Redefinição de senha da Oficina Pro",
+        "subject": "Código para redefinir sua senha da Oficina Pro",
         "textContent": conteudo,
     }
     requisicao = Request(

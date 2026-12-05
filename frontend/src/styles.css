@@ -135,3 +135,110 @@ h2 { margin: 0; color: #edf2ed; font-size: 18px; letter-spacing: -.45px; }
   .mechanics-content { grid-template-columns: 1fr; gap: 16px; }
   .mechanic-form { align-items: stretch; flex-direction: column; }
 }
+
+.auth-shell {
+  position: relative;
+  overflow: hidden;
+  background-position: center;
+  background-size: cover;
+}
+.auth-cadastro {
+  background-image: linear-gradient(110deg, #101512ed 15%, #101512b8 65%, #101512d9), url("/images/bmw-anos-90.jpg");
+}
+.auth-entrar {
+  background-image: linear-gradient(110deg, #101512ed 15%, #101512b8 65%, #101512d9), url("/images/bmw-2010.jpg");
+}
+.auth-recuperacao {
+  background-image: linear-gradient(110deg, #101512ed 15%, #101512b8 65%, #101512d9), url("/images/tesla-2024.jpg");
+}
+.auth-redefinicao {
+  background-image: linear-gradient(110deg, #101512ed 15%, #101512b8 65%, #101512d9), url("/images/bmw-2010.jpg");
+}
+.auth-card {
+  animation: entrada-suave .55s ease-out both;
+  background: #151c17ed;
+  backdrop-filter: blur(12px);
+}
+.auth-shell .creditos-imagens { margin: 0 16px 18px; }
+.dashboard-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 214px;
+  overflow: hidden;
+  margin-bottom: 20px;
+  padding: 27px;
+  border: 1px solid #35443a;
+  border-radius: 16px;
+  background: #141d17;
+}
+.dashboard-hero h1 { max-width: 630px; }
+.dashboard-hero .button { flex: 0 0 auto; }
+.era-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.era-tags span, .creditos-imagens {
+  color: #aab8ad;
+  font-size: 10px;
+}
+.era-tags span {
+  padding: 6px 9px;
+  border: 1px solid #697a6b80;
+  border-radius: 20px;
+  background: #1118139c;
+}
+.vehicle-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.vehicle-surface::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  content: "";
+  opacity: .21;
+  transition: opacity .3s ease, transform .6s ease;
+}
+.vehicle-surface:hover::before { opacity: .3; transform: scale(1.025); }
+.veiculo-1990::before { background-image: linear-gradient(120deg, #101512f2, #101512ab), url("/images/bmw-anos-90.jpg"); }
+.veiculo-2010::before { background-image: linear-gradient(120deg, #101512f2, #101512ab), url("/images/bmw-2010.jpg"); }
+.veiculo-2024::before { background-image: linear-gradient(120deg, #101512f2, #101512ab), url("/images/tesla-2024.jpg"); }
+.metric-card {
+  animation: entrada-suave .5s ease-out both;
+  transition: border-color .2s ease, transform .2s ease;
+}
+.metric-card:hover { transform: translateY(-3px); border-color: #506451; }
+.metrics-grid .metric-card:nth-child(2) { animation-delay: .06s; }
+.metrics-grid .metric-card:nth-child(3) { animation-delay: .12s; }
+.metrics-grid .metric-card:nth-child(4) { animation-delay: .18s; }
+.panel { animation: entrada-suave .55s ease-out both; }
+.dashboard-hero { animation: entrada-suave .45s ease-out both; }
+.creditos-imagens {
+  margin: 13px 0 0;
+  line-height: 1.7;
+  text-align: center;
+}
+.creditos-imagens a { color: #b6d59a; text-underline-offset: 2px; }
+.creditos-imagens a:hover { color: #d3ff9f; }
+
+@keyframes entrada-suave {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 560px) {
+  .dashboard-hero { min-height: 0; padding: 20px; }
+  .dashboard-hero .button { width: 100%; }
+  .era-tags { gap: 6px; margin-top: 15px; }
+  .era-tags span { font-size: 9px; }
+  .creditos-imagens { padding: 0 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

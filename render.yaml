@@ -17,6 +17,10 @@ services:
         generateValue: true
       - key: ACCESS_TOKEN_MINUTES
         value: "30"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_REMETENTE
+        sync: false
 
 databases:
   - name: oficina-pro-db

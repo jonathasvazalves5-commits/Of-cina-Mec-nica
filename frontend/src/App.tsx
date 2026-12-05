@@ -50,12 +50,7 @@ function errorText(error: unknown): string {
 
 export default function App() {
   const [accessTokenState, setAccessTokenState] = useState<string | null>(null);
-  const [modoAutenticacao, setModoAutenticacao] = useState<ModoAutenticacao>(() => (
-    new URLSearchParams(window.location.search).has("token") ? "redefinicao" : "cadastro"
-  ));
-  const [tokenRedefinicao, setTokenRedefinicao] = useState(() => (
-    new URLSearchParams(window.location.search).get("token") ?? ""
-  ));
+  const [modoAutenticacao, setModoAutenticacao] = useState<ModoAutenticacao>("cadastro");
   const [emailAutenticacao, setEmailAutenticacao] = useState("");
   const [carregandoAutenticacao, setCarregandoAutenticacao] = useState(false);
   const [erroAutenticacao, setErroAutenticacao] = useState("");
@@ -70,12 +65,6 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [savingMechanic, setSavingMechanic] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (tokenRedefinicao) {
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-  }, [tokenRedefinicao]);
 
   const refresh = useCallback(async () => {
     setError("");
@@ -130,6 +119,7 @@ export default function App() {
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const confirmacaoSenha = String(formData.get("confirmPassword") ?? "");
+    const codigo = String(formData.get("codigo") ?? "").trim();
 
     if (modoAutenticacao === "redefinicao" && password !== confirmacaoSenha) {
       setErroAutenticacao("As senhas informadas não coincidem.");
@@ -142,17 +132,11 @@ export default function App() {
         await solicitarRedefinicaoSenha(email);
         setEmailAutenticacao(email);
         setMensagemAutenticacao(
-          "Se houver uma conta com esse e-mail, enviaremos as instruções de redefinição.",
+          "Se houver uma conta com esse e-mail, enviaremos um código. Confira também a caixa de spam.",
         );
-        setModoAutenticacao("entrar");
+        setModoAutenticacao("redefinicao");
       } else if (modoAutenticacao === "redefinicao") {
-        if (!tokenRedefinicao) {
-          setErroAutenticacao("O link de redefinição está inválido. Solicite um novo.");
-          return;
-        }
-        await redefinirSenha(tokenRedefinicao, password);
-        setTokenRedefinicao("");
-        window.history.replaceState({}, "", window.location.pathname);
+        await redefinirSenha(email, codigo, password);
         setModoAutenticacao("entrar");
         setMensagemAutenticacao("Senha alterada. Entre com sua nova senha.");
       } else {
@@ -280,11 +264,16 @@ export default function App() {
       </header>
 
       <div className="page-content">
-        <section className="page-heading">
+        <section className="page-heading dashboard-hero vehicle-surface veiculo-2024">
           <div>
             <p className="eyebrow">VISÃO GERAL · {new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
             <h1>Bom trabalho. Vamos acompanhar os resultados?</h1>
             <p className="subheading">Ordens de serviço, despesas e saúde financeira em um só lugar.</p>
+            <div className="era-tags" aria-label="Veículos de diferentes gerações">
+              <span>1990 · BMW 730i</span>
+              <span>2010 · BMW 535i</span>
+              <span>2024 · Tesla Model 3</span>
+            </div>
           </div>
           <button className="button button-secondary" onClick={() => void refresh()} disabled={loading}>
             Atualizar dados
@@ -308,29 +297,33 @@ export default function App() {
                 value={dashboard ? formatBRL(dashboard.revenue_cents) : "—"}
                 hint={`${dashboard?.completed_orders ?? 0} serviços concluídos`}
                 accent="green"
+                vehicle="1990"
               />
               <MetricCard
                 label="Lucro líquido"
                 value={dashboard ? formatBRL(dashboard.profit_cents) : "—"}
                 hint="Receita menos peças e despesas operacionais"
                 accent="blue"
+                vehicle="2010"
               />
               <MetricCard
                 label="A receber"
                 value={dashboard ? formatBRL(dashboard.receivables_cents) : "—"}
                 hint="Ordens abertas ou em andamento"
                 accent="amber"
+                vehicle="2024"
               />
               <MetricCard
                 label="Despesas operacionais"
                 value={dashboard ? formatBRL(dashboard.expenses_cents) : "—"}
                 hint={`${expenses.length} recentes · peças ${formatBRL(dashboard?.parts_cost_cents ?? 0)}`}
                 accent="red"
+                vehicle="2010"
               />
             </section>
 
             <section className="content-grid">
-              <div className="panel orders-panel">
+              <div className="panel orders-panel vehicle-surface veiculo-1990">
                 <div className="panel-heading">
                   <div>
                     <p className="eyebrow">ACOMPANHAMENTO</p>
@@ -378,7 +371,7 @@ export default function App() {
                 )}
               </div>
 
-              <aside className="panel form-panel">
+              <aside className="panel form-panel vehicle-surface veiculo-2010">
                 <div className="panel-heading">
                   <div>
                     <p className="eyebrow">NOVO REGISTRO</p>
@@ -462,7 +455,7 @@ export default function App() {
               </aside>
             </section>
 
-            <section className="panel mechanics-panel">
+            <section className="panel mechanics-panel vehicle-surface veiculo-2024">
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">EQUIPE DA OFICINA</p>
@@ -502,7 +495,7 @@ export default function App() {
               </div>
             </section>
 
-            <section className="panel expenses-panel">
+            <section className="panel expenses-panel vehicle-surface veiculo-1990">
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">CONTROLE DE CUSTOS</p>
@@ -529,6 +522,7 @@ export default function App() {
           </>
         )}
         <footer className="footer">Oficina Pro <span>·</span> Dados armazenados no seu PostgreSQL</footer>
+        <CreditosImagens />
       </div>
     </main>
   );
@@ -561,7 +555,7 @@ function AuthPage({
   const isResetting = mode === "redefinicao";
 
   return (
-    <main className="app-shell auth-shell">
+    <main className={`app-shell auth-shell auth-${mode}`}>
       <header className="topbar">
         <a className="brand" href="/" aria-label="Oficina Pro início">
           <span className="brand-mark">OP</span>
@@ -582,26 +576,41 @@ function AuthPage({
         </h1>
         <p className="auth-description">
           {isRecovering
-            ? "Informe seu e-mail para receber um link seguro para trocar a senha."
+            ? "Informe o e-mail da conta. Vamos enviar um código para você trocar a senha aqui mesmo."
             : isResetting
-              ? "Escolha uma nova senha para acessar sua oficina."
+              ? "Digite o código de 8 dígitos enviado ao seu e-mail e escolha uma nova senha."
               : "Seus registros ficam privados e separados dos dados de outras contas."}
         </p>
         {error && <div className="notice notice-error" role="alert">{error}</div>}
         {message && <div className="notice notice-success" role="status">{message}</div>}
         <form className="service-form" onSubmit={onSubmit}>
-          {!isResetting && (
+          <label>
+            {isResetting ? "E-mail da conta" : "E-mail"}
+            <input
+              required
+              type="email"
+              name="email"
+              autoComplete="email"
+              maxLength={254}
+              value={email}
+              readOnly={isResetting}
+              onChange={(event) => onEmailChange(event.target.value)}
+              placeholder="voce@exemplo.com"
+            />
+          </label>
+          {isResetting && (
             <label>
-              E-mail
+              Código de recuperação
               <input
                 required
-                type="email"
-                name="email"
-                autoComplete="email"
-                maxLength={254}
-                value={email}
-                onChange={(event) => onEmailChange(event.target.value)}
-                placeholder="voce@exemplo.com"
+                type="text"
+                name="codigo"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                minLength={8}
+                maxLength={8}
+                pattern="[0-9]{8}"
+                placeholder="8 dígitos"
               />
             </label>
           )}
@@ -627,6 +636,13 @@ function AuthPage({
           )}
           {isResetting && (
             <>
+              <button
+                type="button"
+                className="auth-link"
+                onClick={() => onModeChange("recuperacao")}
+              >
+                Enviar outro código
+              </button>
               <CampoSenha
                 label="Nova senha"
                 name="password"
@@ -650,7 +666,7 @@ function AuthPage({
                 : isLoggingIn
                   ? "Entrar"
                   : isRecovering
-                    ? "Enviar link de recuperação"
+                    ? "Enviar código"
                     : "Salvar nova senha"
             )}
           </button>
@@ -670,10 +686,11 @@ function AuthPage({
         </p>
         <p className="auth-note">
           {isResetting
-            ? "O link expira em 30 minutos e só pode ser usado uma vez."
+            ? "O código expira em 10 minutos e bloqueia após 5 tentativas."
             : "A sessão é encerrada automaticamente após 30 minutos."}
         </p>
       </section>
+      <CreditosImagens />
     </main>
   );
 }
@@ -727,11 +744,12 @@ interface MetricCardProps {
   value: string;
   hint: string;
   accent: "green" | "blue" | "amber" | "red";
+  vehicle: "1990" | "2010" | "2024";
 }
 
-function MetricCard({ label, value, hint, accent }: MetricCardProps) {
+function MetricCard({ label, value, hint, accent, vehicle }: MetricCardProps) {
   return (
-    <article className={`metric-card metric-${accent}`}>
+    <article className={`metric-card metric-${accent} vehicle-surface veiculo-${vehicle}`}>
       <div className="metric-top">
         <span>{label}</span>
         <span className="metric-indicator" />
@@ -739,5 +757,37 @@ function MetricCard({ label, value, hint, accent }: MetricCardProps) {
       <strong className="metric-value">{value}</strong>
       <span className="metric-hint">{hint}</span>
     </article>
+  );
+}
+
+function CreditosImagens() {
+  return (
+    <p className="creditos-imagens">
+      Fotos:
+      {" "}
+      <a
+        href="https://commons.wikimedia.org/wiki/File:BMW_730i_(E32)_registered_August_1990_2986cc.jpg"
+        target="_blank"
+        rel="noreferrer"
+      >
+        BMW 730i · Charles01 · CC BY-SA 4.0
+      </a>
+      {" · "}
+      <a
+        href="https://commons.wikimedia.org/wiki/File:BMW_535i_F10_(5227267038).jpg"
+        target="_blank"
+        rel="noreferrer"
+      >
+        BMW 535i · Christian Flores · CC BY-SA 2.0
+      </a>
+      {" · "}
+      <a
+        href="https://commons.wikimedia.org/wiki/File:Tesla_Model_3,_EMS_2024,_Essen_(P1032260).jpg"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Tesla Model 3 · Matti Blume · CC BY-SA 4.0
+      </a>
+    </p>
   );
 }

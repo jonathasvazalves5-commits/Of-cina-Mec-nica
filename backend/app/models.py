@@ -37,6 +37,7 @@ class TokenRedefinicaoSenha(Base):
     hash_token: Mapped[str] = mapped_column(String(64))
     expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     usado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    tentativas: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
