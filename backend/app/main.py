@@ -35,6 +35,10 @@ if frontend_dist.is_dir():
     if assets_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+    images_dir = frontend_dist / "images"
+    if images_dir.is_dir():
+        app.mount("/images", StaticFiles(directory=images_dir), name="images")
+
     @app.get("/", include_in_schema=False)
     def serve_frontend() -> FileResponse:
         return FileResponse(frontend_dist / "index.html")
