@@ -14,7 +14,7 @@ Projeto desenvolvido para micro-empresas de mecânica para melhorar o dia a dia 
 - Cadastro e login com senha protegida por Argon2 e tokens JWT de curta duração.
 - Botão para mostrar ou ocultar a senha durante a digitação.
 - Recuperação de senha por código de 8 dígitos enviado por e-mail, válido por 10 minutos e limitado a cinco tentativas.
-- Interface responsiva com imagens de carros de diferentes décadas e animações compatíveis com a preferência por movimento reduzido.
+- Interface responsiva com páginas independentes para resumo, ordens, mecânicos e despesas, cada uma com um carro diferente no plano de fundo e animações compatíveis com movimento reduzido.
 - Isolamento por conta: cada usuário só pode consultar ou alterar sua própria equipe, ordens, despesas e indicadores.
 - Valores financeiros armazenados em centavos para evitar erros de ponto flutuante.
 - API documentada automaticamente pelo OpenAPI do FastAPI.
@@ -48,6 +48,7 @@ As imagens são usadas como elementos visuais decorativos; os créditos e licen�
 - [BMW 730i (1990)](https://commons.wikimedia.org/wiki/File:BMW_730i_(E32)_registered_August_1990_2986cc.jpg) — Charles01, CC BY-SA 4.0.
 - [BMW 535i F10 (2010)](https://commons.wikimedia.org/wiki/File:BMW_535i_F10_(5227267038).jpg) — Christian Flores, CC BY-SA 2.0.
 - [Tesla Model 3 (2024)](https://commons.wikimedia.org/wiki/File:Tesla_Model_3,_EMS_2024,_Essen_(P1032260).jpg) — Matti Blume, CC BY-SA 4.0.
+- [Porsche 911 GT3 (2021)](https://commons.wikimedia.org/wiki/File:2021_Porsche_911_GT3_(992).jpg) — MrWalkr, CC BY-SA 4.0.
 
 ## Executar localmente
 

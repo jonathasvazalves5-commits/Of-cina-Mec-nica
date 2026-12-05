@@ -18,6 +18,40 @@ import { formatBRL, parseMoneyToCents } from "./lib/format";
 import type { Dashboard, Expense, Mechanic, WorkOrder, WorkOrderStatus } from "./types";
 
 type ModoAutenticacao = "cadastro" | "entrar" | "recuperacao" | "redefinicao";
+type PaginaOficina = "resumo" | "ordens" | "mecanicos" | "despesas";
+
+const paginasOficina: { id: PaginaOficina; label: string }[] = [
+  { id: "resumo", label: "Resumo" },
+  { id: "ordens", label: "Ordens" },
+  { id: "mecanicos", label: "Mecânicos" },
+  { id: "despesas", label: "Despesas" },
+];
+
+const detalhesPagina: Record<
+  PaginaOficina,
+  { eyebrow: string; title: string; description: string }
+> = {
+  resumo: {
+    eyebrow: "VISÃO GERAL",
+    title: "Bom trabalho. Vamos acompanhar os resultados?",
+    description: "Ordens de serviço, despesas e saúde financeira em um só lugar.",
+  },
+  ordens: {
+    eyebrow: "SERVIÇOS DA OFICINA",
+    title: "Acompanhe cada ordem de serviço",
+    description: "Registre novos atendimentos e acompanhe o andamento dos serviços.",
+  },
+  mecanicos: {
+    eyebrow: "EQUIPE DA OFICINA",
+    title: "Conheça os profissionais da equipe",
+    description: "Cadastre os mecânicos e organize as responsabilidades da oficina.",
+  },
+  despesas: {
+    eyebrow: "CONTROLE FINANCEIRO",
+    title: "Acompanhe os custos da oficina",
+    description: "Consulte as despesas registradas para manter as contas em dia.",
+  },
+};
 
 const statusLabels: Record<WorkOrderStatus, string> = {
   open: "Aberta",
@@ -50,6 +84,7 @@ function errorText(error: unknown): string {
 
 export default function App() {
   const [accessTokenState, setAccessTokenState] = useState<string | null>(null);
+  const [paginaAtiva, setPaginaAtiva] = useState<PaginaOficina>("resumo");
   const [modoAutenticacao, setModoAutenticacao] = useState<ModoAutenticacao>("cadastro");
   const [emailAutenticacao, setEmailAutenticacao] = useState("");
   const [carregandoAutenticacao, setCarregandoAutenticacao] = useState(false);
@@ -243,8 +278,10 @@ export default function App() {
     );
   }
 
+  const conteudoPagina = detalhesPagina[paginaAtiva];
+
   return (
-    <main className="app-shell">
+    <main className={`app-shell dashboard-app page-${paginaAtiva}`}>
       <header className="topbar">
         <a className="brand" href="/" aria-label="Oficina Pro início">
           <span className="brand-mark">OP</span>
@@ -263,17 +300,37 @@ export default function App() {
         </div>
       </header>
 
+      <nav className="app-navigation" aria-label="Páginas da oficina">
+        {paginasOficina.map((pagina) => (
+          <button
+            key={pagina.id}
+            type="button"
+            aria-current={paginaAtiva === pagina.id ? "page" : undefined}
+            onClick={() => setPaginaAtiva(pagina.id)}
+          >
+            {pagina.label}
+          </button>
+        ))}
+      </nav>
+
       <div className="page-content">
-        <section className="page-heading dashboard-hero vehicle-surface veiculo-2024">
+        <section className="page-heading dashboard-hero">
           <div>
-            <p className="eyebrow">VISÃO GERAL · {new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
-            <h1>Bom trabalho. Vamos acompanhar os resultados?</h1>
-            <p className="subheading">Ordens de serviço, despesas e saúde financeira em um só lugar.</p>
-            <div className="era-tags" aria-label="Veículos de diferentes gerações">
-              <span>1990 · BMW 730i</span>
-              <span>2010 · BMW 535i</span>
-              <span>2024 · Tesla Model 3</span>
-            </div>
+            <p className="eyebrow">
+              {paginaAtiva === "resumo"
+                ? `${conteudoPagina.eyebrow} · ${new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`
+                : conteudoPagina.eyebrow}
+            </p>
+            <h1>{conteudoPagina.title}</h1>
+            <p className="subheading">{conteudoPagina.description}</p>
+            {paginaAtiva === "resumo" && (
+              <div className="era-tags" aria-label="Veículos de diferentes gerações">
+                <span>1990 · BMW 730i</span>
+                <span>2010 · BMW 535i</span>
+                <span>2021 · Porsche 911 GT3</span>
+                <span>2024 · Tesla Model 3</span>
+              </div>
+            )}
           </div>
           <button className="button button-secondary" onClick={() => void refresh()} disabled={loading}>
             Atualizar dados
@@ -291,234 +348,238 @@ export default function App() {
           <div className="loading-panel" role="status">Carregando dados da oficina…</div>
         ) : (
           <>
-            <section className="metrics-grid" aria-label="Indicadores do mês">
-              <MetricCard
-                label="Receita concluída"
-                value={dashboard ? formatBRL(dashboard.revenue_cents) : "—"}
-                hint={`${dashboard?.completed_orders ?? 0} serviços concluídos`}
-                accent="green"
-                vehicle="1990"
-              />
-              <MetricCard
-                label="Lucro líquido"
-                value={dashboard ? formatBRL(dashboard.profit_cents) : "—"}
-                hint="Receita menos peças e despesas operacionais"
-                accent="blue"
-                vehicle="2010"
-              />
-              <MetricCard
-                label="A receber"
-                value={dashboard ? formatBRL(dashboard.receivables_cents) : "—"}
-                hint="Ordens abertas ou em andamento"
-                accent="amber"
-                vehicle="2024"
-              />
-              <MetricCard
-                label="Despesas operacionais"
-                value={dashboard ? formatBRL(dashboard.expenses_cents) : "—"}
-                hint={`${expenses.length} recentes · peças ${formatBRL(dashboard?.parts_cost_cents ?? 0)}`}
-                accent="red"
-                vehicle="2010"
-              />
-            </section>
+            {paginaAtiva === "resumo" && (
+              <section className="metrics-grid" aria-label="Indicadores do mês">
+                <MetricCard
+                  label="Receita concluída"
+                  value={dashboard ? formatBRL(dashboard.revenue_cents) : "—"}
+                  hint={`${dashboard?.completed_orders ?? 0} serviços concluídos`}
+                  accent="green"
+                />
+                <MetricCard
+                  label="Lucro líquido"
+                  value={dashboard ? formatBRL(dashboard.profit_cents) : "—"}
+                  hint="Receita menos peças e despesas operacionais"
+                  accent="blue"
+                />
+                <MetricCard
+                  label="A receber"
+                  value={dashboard ? formatBRL(dashboard.receivables_cents) : "—"}
+                  hint="Ordens abertas ou em andamento"
+                  accent="amber"
+                />
+                <MetricCard
+                  label="Despesas operacionais"
+                  value={dashboard ? formatBRL(dashboard.expenses_cents) : "—"}
+                  hint={`${expenses.length} recentes · peças ${formatBRL(dashboard?.parts_cost_cents ?? 0)}`}
+                  accent="red"
+                />
+              </section>
+            )}
 
-            <section className="content-grid">
-              <div className="panel orders-panel vehicle-surface veiculo-1990">
-                <div className="panel-heading">
-                  <div>
-                    <p className="eyebrow">ACOMPANHAMENTO</p>
-                    <h2>Ordens de serviço</h2>
+            {paginaAtiva === "ordens" && (
+              <section className="content-grid">
+                <div className="panel orders-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <p className="eyebrow">ACOMPANHAMENTO</p>
+                      <h2>Ordens de serviço</h2>
+                    </div>
+                    <span className="count-pill">{workOrders.length} recentes</span>
                   </div>
-                  <span className="count-pill">{workOrders.length} recentes</span>
-                </div>
-                {workOrders.length === 0 ? (
-                  <div className="empty-state">
-                    <span className="empty-icon">+</span>
-                    <strong>Nenhuma ordem cadastrada</strong>
-                    <p>Cadastre a primeira ordem usando o formulário ao lado.</p>
-                  </div>
-                ) : (
-                  <div className="orders-list">
-                    {workOrders.map((order) => (
-                      <article className="order-row" key={order.id}>
-                        <div className="order-icon">{order.vehicle.slice(0, 1).toUpperCase()}</div>
-                        <div className="order-main">
-                          <strong>{order.customer_name}</strong>
-                          <span>{order.vehicle} · {order.description}</span>
-                          <small className="order-mechanic">
-                            Mecânico: {order.mechanic_name ?? "Não atribuído"}
-                          </small>
-                        </div>
-                        <div className="order-side">
-                          <strong>{formatBRL(order.amount_cents)}</strong>
-                          <span className={`status status-${order.status}`}>
-                            {statusLabels[order.status]}
-                          </span>
-                        </div>
-                        {(order.status === "open" || order.status === "in_progress") && (
-                          <button
-                            className="icon-button"
-                            aria-label={`Avançar status de ${order.customer_name}`}
-                            onClick={() => void advanceStatus(order)}
-                            title="Avançar status"
-                          >
-                            →
-                          </button>
-                        )}
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <aside className="panel form-panel vehicle-surface veiculo-2010">
-                <div className="panel-heading">
-                  <div>
-                    <p className="eyebrow">NOVO REGISTRO</p>
-                    <h2>Adicionar serviço</h2>
-                  </div>
-                </div>
-                <form className="service-form" onSubmit={(event) => void submitWorkOrder(event)}>
-                  <label>
-                    Cliente
-                    <input
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={form.customer_name}
-                      onChange={(event) => setForm({ ...form, customer_name: event.target.value })}
-                      placeholder="Nome do cliente"
-                    />
-                  </label>
-                  <label>
-                    Veículo
-                    <input
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={form.vehicle}
-                      onChange={(event) => setForm({ ...form, vehicle: event.target.value })}
-                      placeholder="Modelo e ano"
-                    />
-                  </label>
-                  <label>
-                    Serviço
-                    <input
-                      required
-                      minLength={5}
-                      maxLength={2000}
-                      value={form.description}
-                      onChange={(event) => setForm({ ...form, description: event.target.value })}
-                      placeholder="Ex.: revisão do sistema de freios"
-                    />
-                  </label>
-                  <label>
-                    Mecânico responsável
-                    <select
-                      value={form.mechanic_id}
-                      onChange={(event) => setForm({ ...form, mechanic_id: event.target.value })}
-                    >
-                      <option value="">Não atribuído</option>
-                      {mechanics.map((mechanic) => (
-                        <option key={mechanic.id} value={mechanic.id}>{mechanic.name}</option>
+                  {workOrders.length === 0 ? (
+                    <div className="empty-state">
+                      <span className="empty-icon">+</span>
+                      <strong>Nenhuma ordem cadastrada</strong>
+                      <p>Cadastre a primeira ordem usando o formulário ao lado.</p>
+                    </div>
+                  ) : (
+                    <div className="orders-list">
+                      {workOrders.map((order) => (
+                        <article className="order-row" key={order.id}>
+                          <div className="order-icon">{order.vehicle.slice(0, 1).toUpperCase()}</div>
+                          <div className="order-main">
+                            <strong>{order.customer_name}</strong>
+                            <span>{order.vehicle} · {order.description}</span>
+                            <small className="order-mechanic">
+                              Mecânico: {order.mechanic_name ?? "Não atribuído"}
+                            </small>
+                          </div>
+                          <div className="order-side">
+                            <strong>{formatBRL(order.amount_cents)}</strong>
+                            <span className={`status status-${order.status}`}>
+                              {statusLabels[order.status]}
+                            </span>
+                          </div>
+                          {(order.status === "open" || order.status === "in_progress") && (
+                            <button
+                              className="icon-button"
+                              aria-label={`Avançar status de ${order.customer_name}`}
+                              onClick={() => void advanceStatus(order)}
+                              title="Avançar status"
+                            >
+                              →
+                            </button>
+                          )}
+                        </article>
                       ))}
-                    </select>
-                    {mechanics.length === 0 && (
-                      <small className="field-hint">Cadastre os mecânicos da equipe abaixo.</small>
-                    )}
-                  </label>
-                  <div className="form-row">
+                    </div>
+                  )}
+                </div>
+
+                <aside className="panel form-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <p className="eyebrow">NOVO REGISTRO</p>
+                      <h2>Adicionar serviço</h2>
+                    </div>
+                  </div>
+                  <form className="service-form" onSubmit={(event) => void submitWorkOrder(event)}>
                     <label>
-                      Valor cobrado (R$)
+                      Cliente
                       <input
                         required
-                        inputMode="decimal"
-                        value={form.amount}
-                        onChange={(event) => setForm({ ...form, amount: event.target.value })}
-                        placeholder="0,00"
+                        minLength={2}
+                        maxLength={120}
+                        value={form.customer_name}
+                        onChange={(event) => setForm({ ...form, customer_name: event.target.value })}
+                        placeholder="Nome do cliente"
                       />
                     </label>
                     <label>
-                      Custo de peças (R$)
+                      Veículo
                       <input
-                        inputMode="decimal"
-                        value={form.cost}
-                        onChange={(event) => setForm({ ...form, cost: event.target.value })}
-                        placeholder="0,00"
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={form.vehicle}
+                        onChange={(event) => setForm({ ...form, vehicle: event.target.value })}
+                        placeholder="Modelo e ano"
                       />
                     </label>
-                  </div>
-                  <button className="button button-primary" type="submit" disabled={saving}>
-                    {saving ? "Salvando…" : "Cadastrar ordem"}
-                  </button>
-                </form>
-              </aside>
-            </section>
-
-            <section className="panel mechanics-panel vehicle-surface veiculo-2024">
-              <div className="panel-heading">
-                <div>
-                  <p className="eyebrow">EQUIPE DA OFICINA</p>
-                  <h2>Mecânicos</h2>
-                </div>
-                <span className="count-pill">{mechanics.length} cadastrados</span>
-              </div>
-              <div className="mechanics-content">
-                <form className="mechanic-form" onSubmit={(event) => void submitMechanic(event)}>
-                  <label>
-                    Nome do profissional
-                    <input
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={mechanicName}
-                      onChange={(event) => setMechanicName(event.target.value)}
-                      placeholder="Nome do mecânico"
-                    />
-                  </label>
-                  <button className="button button-primary" type="submit" disabled={savingMechanic}>
-                    {savingMechanic ? "Salvando…" : "Adicionar mecânico"}
-                  </button>
-                </form>
-                {mechanics.length === 0 ? (
-                  <p className="muted mechanics-empty">Cadastre os profissionais para poder atribuí-los às ordens.</p>
-                ) : (
-                  <ul className="mechanic-list">
-                    {mechanics.map((mechanic) => (
-                      <li key={mechanic.id}>
-                        <span className="mechanic-avatar">{mechanic.name.slice(0, 1).toUpperCase()}</span>
-                        <strong>{mechanic.name}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </section>
-
-            <section className="panel expenses-panel vehicle-surface veiculo-1990">
-              <div className="panel-heading">
-                <div>
-                  <p className="eyebrow">CONTROLE DE CUSTOS</p>
-                  <h2>Despesas recentes</h2>
-                </div>
-              </div>
-              {expenses.length === 0 ? (
-                <p className="muted">Nenhuma despesa registrada neste período.</p>
-              ) : (
-                <div className="expenses-list">
-                  {expenses.map((expense) => (
-                    <div className="expense-row" key={expense.id}>
-                      <span className="expense-mark">↘</span>
-                      <span className="expense-title">{expense.title}<small>{expense.category}</small></span>
-                      <time dateTime={expense.incurred_on}>
-                        {new Date(`${expense.incurred_on}T12:00:00`).toLocaleDateString("pt-BR")}
-                      </time>
-                      <strong>{formatBRL(expense.amount_cents)}</strong>
+                    <label>
+                      Serviço
+                      <input
+                        required
+                        minLength={5}
+                        maxLength={2000}
+                        value={form.description}
+                        onChange={(event) => setForm({ ...form, description: event.target.value })}
+                        placeholder="Ex.: revisão do sistema de freios"
+                      />
+                    </label>
+                    <label>
+                      Mecânico responsável
+                      <select
+                        value={form.mechanic_id}
+                        onChange={(event) => setForm({ ...form, mechanic_id: event.target.value })}
+                      >
+                        <option value="">Não atribuído</option>
+                        {mechanics.map((mechanic) => (
+                          <option key={mechanic.id} value={mechanic.id}>{mechanic.name}</option>
+                        ))}
+                      </select>
+                      {mechanics.length === 0 && (
+                        <small className="field-hint">Cadastre os mecânicos da equipe abaixo.</small>
+                      )}
+                    </label>
+                    <div className="form-row">
+                      <label>
+                        Valor cobrado (R$)
+                        <input
+                          required
+                          inputMode="decimal"
+                          value={form.amount}
+                          onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                          placeholder="0,00"
+                        />
+                      </label>
+                      <label>
+                        Custo de peças (R$)
+                        <input
+                          inputMode="decimal"
+                          value={form.cost}
+                          onChange={(event) => setForm({ ...form, cost: event.target.value })}
+                          placeholder="0,00"
+                        />
+                      </label>
                     </div>
-                  ))}
+                    <button className="button button-primary" type="submit" disabled={saving}>
+                      {saving ? "Salvando…" : "Cadastrar ordem"}
+                    </button>
+                  </form>
+                </aside>
+              </section>
+            )}
+
+            {paginaAtiva === "mecanicos" && (
+              <section className="panel mechanics-panel">
+                <div className="panel-heading">
+                  <div>
+                    <p className="eyebrow">EQUIPE DA OFICINA</p>
+                    <h2>Mecânicos</h2>
+                  </div>
+                  <span className="count-pill">{mechanics.length} cadastrados</span>
                 </div>
-              )}
-            </section>
+                <div className="mechanics-content">
+                  <form className="mechanic-form" onSubmit={(event) => void submitMechanic(event)}>
+                    <label>
+                      Nome do profissional
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={mechanicName}
+                        onChange={(event) => setMechanicName(event.target.value)}
+                        placeholder="Nome do mecânico"
+                      />
+                    </label>
+                    <button className="button button-primary" type="submit" disabled={savingMechanic}>
+                      {savingMechanic ? "Salvando…" : "Adicionar mecânico"}
+                    </button>
+                  </form>
+                  {mechanics.length === 0 ? (
+                    <p className="muted mechanics-empty">Cadastre os profissionais para poder atribuí-los às ordens.</p>
+                  ) : (
+                    <ul className="mechanic-list">
+                      {mechanics.map((mechanic) => (
+                        <li key={mechanic.id}>
+                          <span className="mechanic-avatar">{mechanic.name.slice(0, 1).toUpperCase()}</span>
+                          <strong>{mechanic.name}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {paginaAtiva === "despesas" && (
+              <section className="panel expenses-panel">
+                <div className="panel-heading">
+                  <div>
+                    <p className="eyebrow">CONTROLE DE CUSTOS</p>
+                    <h2>Despesas recentes</h2>
+                  </div>
+                </div>
+                {expenses.length === 0 ? (
+                  <p className="muted">Nenhuma despesa registrada neste período.</p>
+                ) : (
+                  <div className="expenses-list">
+                    {expenses.map((expense) => (
+                      <div className="expense-row" key={expense.id}>
+                        <span className="expense-mark">↘</span>
+                        <span className="expense-title">{expense.title}<small>{expense.category}</small></span>
+                        <time dateTime={expense.incurred_on}>
+                          {new Date(`${expense.incurred_on}T12:00:00`).toLocaleDateString("pt-BR")}
+                        </time>
+                        <strong>{formatBRL(expense.amount_cents)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )}
         <footer className="footer">Oficina Pro <span>·</span> Dados armazenados no seu PostgreSQL</footer>
@@ -744,12 +805,11 @@ interface MetricCardProps {
   value: string;
   hint: string;
   accent: "green" | "blue" | "amber" | "red";
-  vehicle: "1990" | "2010" | "2024";
 }
 
-function MetricCard({ label, value, hint, accent, vehicle }: MetricCardProps) {
+function MetricCard({ label, value, hint, accent }: MetricCardProps) {
   return (
-    <article className={`metric-card metric-${accent} vehicle-surface veiculo-${vehicle}`}>
+    <article className={`metric-card metric-${accent}`}>
       <div className="metric-top">
         <span>{label}</span>
         <span className="metric-indicator" />
@@ -787,6 +847,14 @@ function CreditosImagens() {
         rel="noreferrer"
       >
         Tesla Model 3 · Matti Blume · CC BY-SA 4.0
+      </a>
+      {" · "}
+      <a
+        href="https://commons.wikimedia.org/wiki/File:2021_Porsche_911_GT3_(992).jpg"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Porsche 911 GT3 · MrWalkr · CC BY-SA 4.0
       </a>
     </p>
   );

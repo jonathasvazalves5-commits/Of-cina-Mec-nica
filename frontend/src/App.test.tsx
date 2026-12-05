@@ -20,7 +20,7 @@ describe("authentication", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("shows the mechanic roster and the responsible mechanic on orders", async () => {
+  it("navigates between workshop pages and preserves mechanic assignment", async () => {
     const responses: Record<string, unknown> = {
       "/api/v1/auth/register": { access_token: "test-token", token_type: "bearer" },
       "/api/v1/dashboard": {
@@ -64,9 +64,20 @@ describe("authentication", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
-    expect(await screen.findByRole("heading", { name: "Mecânicos" })).toBeTruthy();
+    expect(await screen.findByRole(
+      "heading",
+      { name: "Bom trabalho. Vamos acompanhar os resultados?" },
+    )).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mecânicos" }));
+    expect(screen.getByRole("heading", { name: "Mecânicos" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ordens" }));
+    expect(screen.getByRole("heading", { name: "Ordens de serviço" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "João Silva" })).toBeTruthy();
     expect(screen.getByText("Mecânico: João Silva")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Despesas" }));
+    expect(screen.getByRole("heading", { name: "Despesas recentes" })).toBeTruthy();
   });
 
   it("allows the user to show and hide the password while typing", () => {
